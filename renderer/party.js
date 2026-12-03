@@ -1,4 +1,4 @@
-/* Sala para ver juntos: sincroniza posición, pausa y velocidad con el anfitrión.
+/* Sala para ver juntos: manda quien actúa último (play/pausa/buscar/episodio).
  * Cada uno resuelve su propio stream (los enlaces caducan y hay redes con
  * bloqueos distintos); lo que viaja por la nube es solo el estado.
  */
@@ -18,6 +18,11 @@
   let followKey = null;
   let reloading = false;
   let lastReloadAttempt = 0;
+  let applying = false;
+  // Ventana en la que los play automáticos (al entrar o recargar) no cuentan
+  // como acción: evita que el recién llegado le robe el mando al anfitrión
+  // y tire a todos hacia atrás.
+  let suppressClaimUntil = 0;
 
   function toast(msg, isErr) {
     const t = $('toast');
@@ -109,7 +114,8 @@
   // El anfitrión publica el episodio que está viendo; si cambia de anime o
   // de capítulo, la sala lo refleja y los demás saltan solos.
   async function pushEpisodeToRoom() {
-    if (!roomCode || !isHost()) return;
+    // Cualquiera puede cambiar de episodio: quien lo hace pasa a mandar.
+    if (!roomCode || reloading) return;
     try {
       const p = player();
       const a = p && p.anime ? p.anime() : null;
@@ -121,7 +127,7 @@
       await c.db.collection('rooms').doc(roomCode).set({
         animeUrl: a.url, title: a.title || '', image: a.image || '',
         episode: Number(e), sourceId: a.sourceId || '',
-        hostSeenAt: Date.now(),
+        hostUid: c.user.uid, hostName: myName(), hostSeenAt: Date.now(),
       }, { merge: true });
     } catch {}
   }
@@ -162,6 +168,7 @@
         } catch {}
       }, 1500);
       followKey = roomKey();
+      suppressClaimUntil = Date.now() + 12000;
       paintModal();
     } catch {
       // Se reintentará con el siguiente aviso o el sondeo.
@@ -306,6 +313,7 @@
       roomCode = code;
       room = { ...(data || {}), code };
       followKey = roomKey(room);
+      suppressClaimUntil = Date.now() + 15000;
       await addSelfMember();
       subscribeRoom();
       subscribeMembers();
@@ -380,6 +388,21 @@
     } catch {}
   }
 
+  // Manda quien actúa último: si tocas play/pausa/buscar, pasas a ser el
+  // anfitrión y los demás te siguen. Los ajustes automáticos no cuentan.
+  async function claimHost() {
+    if (!roomCode || !room || reloading || applying) return;
+    if (Date.now() < suppressClaimUntil) return;
+    const c = ctx();
+    if (!c) return;
+    if (room.hostUid === c.user.uid) return;
+    try {
+      await c.db.collection('rooms').doc(roomCode).set({
+        hostUid: c.user.uid, hostName: myName(), hostSeenAt: Date.now(),
+      }, { merge: true });
+    } catch {}
+  }
+
   function hookVideo() {
     if (videoHooked) return;
     try {
@@ -387,7 +410,7 @@
       const v = p && p.element ? p.element() : null;
       if (!v || v.__partyHooked) { videoHooked = !!v; return; }
       v.__partyHooked = true;
-      const beat = () => heartbeat(false);
+      const beat = () => { claimHost().catch(() => {}); heartbeat(false); };
       v.addEventListener('play', beat);
       v.addEventListener('pause', beat);
       v.addEventListener('seeked', beat);
@@ -422,6 +445,8 @@
   // Primero se coloca la posición exacta y después el estado de pausa: así no
   // queda descolgado cuando pausas/renaudas.
   function applyHost(h) {
+    if (applying) return;
+    applying = true;
     try {
       const p = player();
       if (!p || !p.snapshot || !h) return;
@@ -446,7 +471,11 @@
       if (Math.abs(Number(h.speed || 1) - Number(mine.speed || 1)) > 0.01) p.setSpeed(Number(h.speed) || 1);
       if (Math.abs(drift) > 2) setSyncLabel(`Sincronizando con ${h.name || 'el anfitrión'}…`);
       else setSyncLabel(h.paused ? 'Pausado por el anfitrión.' : `Siguiendo a ${h.name || 'el anfitrión'}.`);
-    } catch {}
+    } finally {
+      // Se libera en el siguiente tick: los eventos del vídeo que provoca
+      // este ajuste no deben tomarse como acciones del usuario.
+      setTimeout(() => { applying = false; }, 300);
+    }
   }
 
   // Sigue al anfitrión en tiempo real: cada cambio suyo nos llega al instante.
@@ -540,6 +569,7 @@
     watchedHostId = null;
     followKey = null;
     reloading = false;
+    suppressClaimUntil = 0;
     roomCode = null;
     room = null;
     setSyncLabel('');

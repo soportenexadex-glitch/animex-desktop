@@ -50,10 +50,10 @@ renderer plano, cheerio, hls.js. Datos locales en `%APPDATA%\ani-es-desktop\`
 - Reportes de caídos (`reports/{uid...}` → colección `reports`), panel admin
   en Ajustes con Revisar (abre el episodio) y Arreglado.
 - Salas para ver juntos (`rooms/{code}` + `members`): cada uno resuelve su
-  stream; se sincroniza posición/pausa/velocidad siguiendo al anfitrión
-  (listener en tiempo real + sondeo de seguridad cada 5 s). El anfitrión
-  publica también el episodio; el seguidor cambia solo (silenciado para
-  autoplay y devuelve el sonido). Relevo si el host cae (>45 s).
+  stream; manda quien actúa último (play/pausa/buscar/cambio de episodio te
+  hace anfitrión y los demás te siguen al instante + sondeo cada 5 s).
+  El cambio de episodio lo publica quien lo hace y los demás recargan solos
+  (silenciado para autoplay y devuelve el sonido). Relevo si el host cae (>45 s).
 
 ## Actualizaciones
 - Repo: `soportenexadex-glitch/animex-desktop` (público). Releases con
