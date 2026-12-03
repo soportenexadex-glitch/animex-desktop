@@ -551,6 +551,9 @@ video::cue {
 }
 .modal-card h2 { margin: 0; font-size: 1.25rem; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; }
+#partyLobby, #partyRoom { display: flex; flex-direction: column; gap: 14px; }
+#partyLobby p, #partyRoom p { margin: 0; }
+#partyLobby .settings-actions, #partyRoom .settings-actions { margin-top: 0; }
 #partyBadge { cursor: pointer; font: inherit; }
 #partyBadge:hover { border-color: rgba(255,106,61,0.5); }
 .party-code {
