@@ -728,12 +728,12 @@ app.whenReady().then(() => {
     discord.enable(discordSettings.clientId).catch(() => {});
   }
   updater.setupAppUpdater(mainWindow);
-  // Aviso manual: comprueba al arrancar salvo que esté desactivado (30 s tras abrir).
+  // Aviso manual: comprueba nada más abrir (salvo que esté desactivado).
   setTimeout(() => {
     try {
       if (store.getAppUpdatesAuto()) updater.checkForUpdates().catch(() => {});
     } catch {}
-  }, 30000);
+  }, 5000);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
