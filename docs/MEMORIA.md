@@ -61,6 +61,16 @@ renderer plano, cheerio, hls.js. Datos locales en `%APPDATA%\ani-es-desktop\`
 - Repo: `soportenexadex-glitch/animex-desktop` (público). Releases con
   instalador NSIS (`AnimeX-Setup-X.Y.Z.exe` + `latest.yml`) vía workflow
   `.github/workflows/release.yml` (tag `v*` → compila y publica).
+
+## Android (solo Android, sin iOS)
+- App nativa con Capacitor (`com.animex.app`): `mobile-www/` se genera con
+  `npm run mobile:www` (esbuild empaqueta providers+store+shim; Firebase e
+  hls.js en local). El renderer NO se toca: `window.api` lo pone el shim.
+- `npm run mobile:apk` compila `android/app/build/outputs/apk/debug/app-debug.apk`.
+- Estado: reproduce, busca y sincroniza con la nube; login por correo sí,
+  Google pendiente de `google-services.json` (pedirlo tras crear la app
+  Android en Firebase); las descargas abren el navegador; sin Discord.
+- Pendiente: probar en móvil real, firma release y publicación en Releases.
 - electron-updater en modo **manual con aviso**: comprueba al arrancar
   (desactivable), Ajustes → Aplicación muestra estado, Descargar e Instalar.
 - Publicar versión: `npm version [patch|minor|major]` (crea el tag) →

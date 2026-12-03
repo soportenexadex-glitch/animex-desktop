@@ -3,6 +3,10 @@ const crypto = require('crypto');
 const http = require('http');
 const path = require('path');
 const fs = require('fs');
+// Dónde guarda la caché de hosts caídos la validación HLS (también la lee
+// la app móvil empaquetada a través de esta variable).
+process.env.ANIMEX_DEADHOSTS_PATH = process.env.ANIMEX_DEADHOSTS_PATH
+  || path.join(app.getPath('userData'), 'ani-es-dead-hosts.json');
 const store = require('./store');
 const updater = require('./updater');
 const discord = require('./discord');

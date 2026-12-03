@@ -10,12 +10,12 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 const deadHosts = new Map();
 const DEAD_HOSTS_FILE = (() => {
   try {
+    // El proceso principal fija ANIMEX_DEADHOSTS_PATH al arrancar; en el
+    // navegador (o en tests sin él) la caché vive solo en memoria.
     if (typeof process !== 'undefined' && process.env && process.env.ANIMEX_DEADHOSTS_PATH) {
       return process.env.ANIMEX_DEADHOSTS_PATH;
     }
-    const ep = require('electron');
-    const dir = ep.app.getPath('userData');
-    return require('path').join(dir, 'ani-es-dead-hosts.json');
+    return null;
   } catch {
     return null;
   }

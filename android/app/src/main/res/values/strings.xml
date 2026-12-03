@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AnimeX</string>
+    <string name="title_activity_main">AnimeX</string>
+    <string name="package_name">com.animex.app</string>
+    <string name="custom_url_scheme">com.animex.app</string>
+</resources>
