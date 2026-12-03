@@ -1957,6 +1957,8 @@
 
   function renderListChips() {
     el.listsChips.innerHTML = '';
+    // Con una sola lista ("Ver más tarde") no hay nada entre lo que cambiar.
+    el.listsChips.classList.toggle('hidden', state.lists.length <= 1);
     for (const list of state.lists) {
       const chip = document.createElement('button');
       chip.className = 'chip' + (list.id === state.activeList ? ' active' : '');

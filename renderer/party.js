@@ -136,13 +136,15 @@
     pushEpisodeToRoom().catch(() => {});
   }
 
-  // El seguidor carga el episodio nuevo del anfitrión con su propia red.
-  // Se carga silenciado porque no hay clic del usuario y el navegador
-  // bloquearía el play con sonido; al arrancar se devuelve el sonido.
-  async function reloadFollower() {
-    if (!roomCode || !room || isHost() || reloading) return;
+  // Carga el episodio de la sala con la propia red. Se carga silenciado
+  // porque no hay clic del usuario y el navegador bloquearía el play con
+  // sonido; al arrancar se devuelve el sonido. Con force=true también vale
+  // para la entrada inicial (incluido el creador) y para reintentos.
+  async function reloadFollower(force, label) {
+    if (!roomCode || !room || reloading) return;
+    if (!force && isHost()) return;
     const rk = roomKey();
-    if (!rk || rk === followKey) return;
+    if (!force && rk && rk === followKey) return;
     if (!ctx()) return;
     reloading = true;
     lastReloadAttempt = Date.now();
@@ -151,7 +153,7 @@
       const p0 = player();
       prevMuted = !!(p0 && p0.isMuted && p0.isMuted());
       try { if (p0 && p0.setMuted) p0.setMuted(true); } catch {}
-      setSyncLabel('El anfitrión cambió de episodio…');
+      setSyncLabel(label || 'El anfitrión cambió de episodio…');
       if (window.AnimeXReview && window.AnimeXReview.open) {
         await window.AnimeXReview.open({
           url: room.animeUrl, title: room.title, image: room.image, sourceId: room.sourceId,
@@ -298,18 +300,6 @@
           && Number(curEp) === Number(data.episode)
           && v0 && (v0.currentSrc || v0.src || (v0.readyState || 0) > 0));
       } catch {}
-      if (!alreadyHere) {
-        try {
-          if (window.AnimeXReview && window.AnimeXReview.open) {
-            await window.AnimeXReview.open({
-              url: data.animeUrl, title: data.title, image: data.image, sourceId: data.sourceId,
-            }, Number(data.episode));
-          }
-        } catch {
-          toast('No se pudo cargar el episodio aquí', true);
-          return;
-        }
-      }
       roomCode = code;
       room = { ...(data || {}), code };
       followKey = roomKey(room);
@@ -322,9 +312,15 @@
       if (asHost) await heartbeat(true);
       paintModal();
       openModal();
+      setSyncLabel(alreadyHere ? '' : 'Cargando episodio de la sala…');
       try {
         if (window.AnimeXNav && window.AnimeXNav.show) window.AnimeXNav.show('player');
       } catch {}
+      // La carga del episodio va en segundo plano: la sala ya está visible y
+      // sincronizando; el vídeo se engancha solo al terminar de cargar.
+      if (!alreadyHere) {
+        reloadFollower(true, 'Cargando episodio de la sala…').catch(() => {});
+      }
     } catch {
       roomCode = null;
       room = null;
@@ -450,11 +446,16 @@
     try {
       const p = player();
       if (!p || !p.snapshot || !h) return;
-      // Si el anfitrión ya va por otro episodio, no se toca la posición:
-      // la recarga del seguidor lo pone al día.
+      // Si mi vídeo va por otro episodio (carga en curso o pendiente), no se
+      // toca nada: la recarga lo pone al día.
       try {
         const rk = roomKey();
         if (rk && followKey && rk !== followKey) return;
+        const mk = myKey();
+        if (mk && mk !== rk) {
+          if (!reloading && Date.now() - lastReloadAttempt > 30000) reloadFollower(true);
+          return;
+        }
       } catch {}
       const hostAge = Date.now() - Number(h.updatedAt || 0);
       if (hostAge > 30000) return;
@@ -523,13 +524,15 @@
       const hostId = room.hostUid;
       if (!hostId) return;
       if (hostId !== watchedHostId) watchHost(hostId);
-      // Si el episodio no coincide (cambio rápido o carga fallida), reintenta
-      // la carga como mucho una vez cada 30 s para no entrar en bucle.
+      // Si el episodio no coincide (cambio rápido, carga fallida o vídeo
+      // todavía en otro capítulo), reintenta la carga como mucho una vez
+      // cada 30 s para no entrar en bucle.
       try {
         const rk = roomKey();
-        if (rk && followKey && rk !== followKey && !reloading
-          && Date.now() - lastReloadAttempt > 30000) {
-          reloadFollower().catch(() => {});
+        const needReload = (rk && followKey && rk !== followKey)
+          || (() => { try { const mk = myKey(); return !!(mk && rk && mk !== rk); } catch { return false; } })();
+        if (needReload && !reloading && Date.now() - lastReloadAttempt > 30000) {
+          reloadFollower(true).catch(() => {});
           return;
         }
       } catch {}

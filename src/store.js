@@ -23,8 +23,6 @@ const DEFAULT_SOURCES = [
 
 const DEFAULT_LISTS = [
   { id: 'later', name: 'Ver más tarde' },
-  { id: 'paused', name: 'En pausa' },
-  { id: 'done', name: 'Terminado' },
 ];
 
 const DEFAULT_PLAYER = {
@@ -102,7 +100,8 @@ function defaultData() {
     // { [animeUrl]: { title, image, url, addedAt, sourceId, episodeCount, newEpisodes } }
     favorites: {},
     // { later: { [animeUrl]: {...} }, paused: {...}, done: {...} }
-    lists: { later: {}, paused: {}, done: {} },
+    // Solo existe "Ver más tarde": lo que hubiera en pausa/terminado se muda aquí.
+    lists: { later: {} },
     settings: {
       activeSourceId: 'monoschinos',
       sources: DEFAULT_SOURCES,
@@ -134,9 +133,19 @@ function mergeDefaults(data) {
   for (const list of DEFAULT_LISTS) {
     if (!d.lists[list.id] || typeof d.lists[list.id] !== 'object') d.lists[list.id] = {};
   }
-  // Compatibilidad: si había listas con formato antiguo (array), se descartan.
+  // Solo queda "Ver más tarde": lo que hubiera en pausa/terminado se muda
+  // aquí una vez en vez de perderse.
   for (const key of Object.keys(d.lists)) {
-    if (!DEFAULT_LISTS.some(l => l.id === key)) delete d.lists[key];
+    if (DEFAULT_LISTS.some(l => l.id === key)) continue;
+    const old = d.lists[key];
+    if (old && typeof old === 'object' && !Array.isArray(old)) {
+      for (const [url, item] of Object.entries(old)) {
+        if (url && item && typeof item === 'object' && !d.lists.later[url]) {
+          d.lists.later[url] = item;
+        }
+      }
+    }
+    delete d.lists[key];
   }
 
   // Ensure builtin sources exist; keep user custom sources

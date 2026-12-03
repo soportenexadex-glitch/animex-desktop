@@ -26,7 +26,9 @@ renderer plano, cheerio, hls.js. Datos locales en `%APPDATA%\ani-es-desktop\`
 - Validador HLS compartido: `src/hlsvalidate.js` (variantes, anti-bucles,
   segmentos reales, descarta señuelos <90 s; admite `referer` opcional).
 - Failover del reproductor: al fallar un servidor salta solo al siguiente
-  (máx. 2 reintentos, `exclude` + `serverUrl` estable por servidor).
+  (máx. 2 reintentos, `exclude` + `serverUrl` estable por servidor). Los hosts
+  caídos se recuerdan en memoria y en disco (`ani-es-dead-hosts.json`, con
+  caducidad de minutos) y se saltan sin esperar al timeout.
 - Selector de fuente en el topbar; la lista es COMPARTIDA (ver Cuentas).
 
 ## Cuentas y nube (Firebase)

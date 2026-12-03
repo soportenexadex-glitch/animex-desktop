@@ -2,7 +2,7 @@
 // Búsqueda por catálogo paginado (/anime/page/N), ficha con episodios en JSON
 // embebido y servidores en botones con URL en base64 (HLS directo incluido).
 const cheerio = require('cheerio');
-const { isValidHls } = require('../hlsvalidate');
+const { isValidHls, isHostDead, noteHost, isTimeoutErr } = require('../hlsvalidate');
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
@@ -25,6 +25,7 @@ function norm(s) {
 }
 
 async function validateMp4(url, referer) {
+  if (!url || isHostDead(url)) return false;
   try {
     const res = await fetch(url, {
       headers: { 'User-Agent': UA, 'Referer': referer, 'Range': 'bytes=0-16383', 'Accept': '*/*' },
@@ -38,7 +39,8 @@ async function validateMp4(url, referer) {
     if (res.status !== 200 && res.status !== 206) return false;
     const ct = (res.headers.get('content-type') || '').toLowerCase();
     return /video|octet-stream/i.test(ct);
-  } catch {
+  } catch (e) {
+    noteHost(url, false, isTimeoutErr(e));
     return false;
   }
 }
@@ -48,6 +50,7 @@ async function extractMp4Upload(serverUrl, referer) {
   if (!m) return null;
   const id = m[1];
   for (const host of ['https://mp4upload.com', 'https://www.mp4upload.com']) {
+    if (isHostDead(`${host}/`)) continue;
     try {
       const res = await fetch(`${host}/embed-${id}.html`, {
         headers: {
@@ -58,6 +61,7 @@ async function extractMp4Upload(serverUrl, referer) {
         },
         signal: AbortSignal.timeout(10000),
       });
+      noteHost(`${host}/`, true);
       if (!res.ok) continue;
       const html = await res.text();
       if (html.length < 200) continue;
@@ -66,7 +70,9 @@ async function extractMp4Upload(serverUrl, referer) {
       if (src) {
         return { url: src[1], type: 'mp4', source: 'mp4upload', embedUrl: `${host}/embed-${id}.html` };
       }
-    } catch {}
+    } catch (e) {
+      noteHost(`${host}/`, false, isTimeoutErr(e));
+    }
   }
   return null;
 }

@@ -1,5 +1,5 @@
 const cheerio = require('cheerio');
-const { isValidHls, probeBytes } = require('../hlsvalidate');
+const { isValidHls, probeBytes, isHostDead, noteHost, isTimeoutErr } = require('../hlsvalidate');
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
@@ -341,6 +341,7 @@ function collectUqloadCandidates(decodedList) {
 }
 
 async function validateUqloadCandidate(fileUrl, referer) {
+  if (!fileUrl || isHostDead(fileUrl)) return null;
   try {
     // Las playlists HLS se validan a fondo (variantes, bucles, segmentos
     // reales, duración mínima): hay embeds que sirven señuelos con pinta válida.
@@ -360,7 +361,8 @@ async function validateUqloadCandidate(fileUrl, referer) {
     const ct = (res.headers.get('content-type') || '').toLowerCase();
     const cr = res.headers.get('content-range') || '';
     return (/video|octet-stream/i.test(ct) || /bytes/i.test(cr)) ? 'mp4' : null;
-  } catch {
+  } catch (e) {
+    noteHost(fileUrl, false, isTimeoutErr(e));
     return null;
   }
 }

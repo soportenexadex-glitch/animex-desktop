@@ -3,6 +3,72 @@
 // duración y descarta señuelos cortos ("pásate a premium", anuncios...).
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
+// Caché de hosts caídos: si un host no responde (timeout, conexión
+// rechazada), no se le vuelve a intentar en unos minutos y el failover
+// salta al siguiente servidor sin esperar. Vive en memoria y en disco
+// (los bloqueos de red no cambian de un día para otro).
+const deadHosts = new Map();
+const DEAD_HOSTS_FILE = (() => {
+  try {
+    if (typeof process !== 'undefined' && process.env && process.env.ANIMEX_DEADHOSTS_PATH) {
+      return process.env.ANIMEX_DEADHOSTS_PATH;
+    }
+    const ep = require('electron');
+    const dir = ep.app.getPath('userData');
+    return require('path').join(dir, 'ani-es-dead-hosts.json');
+  } catch {
+    return null;
+  }
+})();
+try {
+  if (DEAD_HOSTS_FILE) {
+    const raw = require('fs').readFileSync(DEAD_HOSTS_FILE, 'utf-8');
+    const obj = JSON.parse(raw || '{}');
+    const now = Date.now();
+    for (const [h, until] of Object.entries(obj)) {
+      if (typeof until === 'number' && until > now) deadHosts.set(String(h).toLowerCase(), until);
+    }
+  }
+} catch {}
+let deadSaveTimer = null;
+function persistDeadHosts() {
+  if (!DEAD_HOSTS_FILE) return;
+  try {
+    if (deadSaveTimer) clearTimeout(deadSaveTimer);
+  } catch {}
+  deadSaveTimer = setTimeout(() => {
+    deadSaveTimer = null;
+    try {
+      const obj = {};
+      for (const [h, until] of deadHosts) obj[h] = until;
+      require('fs').writeFileSync(DEAD_HOSTS_FILE, JSON.stringify(obj), 'utf-8');
+    } catch {}
+  }, 2000);
+}
+function hostOf(url) {
+  try { return new URL(url).hostname.toLowerCase(); } catch { return ''; }
+}
+function isHostDead(url) {
+  const h = hostOf(url);
+  const until = h && deadHosts.get(h);
+  if (!until) return false;
+  if (Date.now() > until) { deadHosts.delete(h); return false; }
+  return true;
+}
+function isTimeoutErr(e) {
+  return !!e && (e.name === 'AbortError' || /timeout|aborted/i.test(String((e && e.message) || e)));
+}
+function noteHost(url, ok, isTimeout) {
+  const h = hostOf(url);
+  if (!h) return;
+  if (ok) {
+    if (deadHosts.delete(h)) persistDeadHosts();
+    return;
+  }
+  deadHosts.set(h, Date.now() + (isTimeout ? 3 * 60 * 1000 : 10 * 60 * 1000));
+  persistDeadHosts();
+}
+
 function headers(extra = {}) {
   return { 'User-Agent': UA, Referer: 'https://vww.monoschinos2.net/', ...extra };
 }
@@ -12,7 +78,15 @@ function withReferer(referer) {
 }
 
 async function fetchTextBody(url, ms = 6000, maxBytes = 262144, referer) {
-  const res = await fetch(url, { headers: headers(withReferer(referer)), signal: AbortSignal.timeout(ms) });
+  if (isHostDead(url)) throw new Error('Host caído (caché)');
+  let res;
+  try {
+    res = await fetch(url, { headers: headers(withReferer(referer)), signal: AbortSignal.timeout(ms) });
+  } catch (e) {
+    noteHost(url, false, isTimeoutErr(e));
+    throw e;
+  }
+  noteHost(url, true);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const reader = res.body.getReader();
   const chunks = [];
@@ -47,10 +121,18 @@ function normKey(u) {
 }
 
 async function probeBytes(url, ms = 6000, referer) {
-  const res = await fetch(url, {
-    headers: headers({ Range: 'bytes=0-16383', Accept: '*/*', ...withReferer(referer) }),
-    signal: AbortSignal.timeout(ms),
-  });
+  if (isHostDead(url)) return false;
+  let res;
+  try {
+    res = await fetch(url, {
+      headers: headers({ Range: 'bytes=0-16383', Accept: '*/*', ...withReferer(referer) }),
+      signal: AbortSignal.timeout(ms),
+    });
+  } catch (e) {
+    noteHost(url, false, isTimeoutErr(e));
+    return false;
+  }
+  noteHost(url, true);
   try {
     const reader = res.body.getReader();
     await reader.read();
@@ -112,4 +194,4 @@ async function isValidHls(url, referer) {
   }
 }
 
-module.exports = { fetchTextBody, resolveUrl, probeBytes, isValidHls };
+module.exports = { fetchTextBody, resolveUrl, probeBytes, isValidHls, isHostDead, noteHost, isTimeoutErr };
