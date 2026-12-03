@@ -1,0 +1,51 @@
+{
+  "name": "ani-es-desktop",
+  "version": "0.1.0",
+  "description": "Interfaz de escritorio para ver anime en español aprovechando la lógica de ani-es/jkanime.net",
+  "main": "src/main.js",
+  "author": "",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/soportenexadex-glitch/animex-desktop.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "dist": "electron-builder",
+    "release": "electron-builder --publish always"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "electron-updater": "^6.3.9",
+    "firebase": "^10.14.1",
+    "tesseract-v4": "npm:tesseract.js@^4.1.4"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.animex.desktop",
+    "productName": "AnimeX",
+    "files": [
+      "src/**/*",
+      "renderer/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "AnimeX"
+    },
+    "publish": {
+      "provider": "github"
+    }
+  }
+}
