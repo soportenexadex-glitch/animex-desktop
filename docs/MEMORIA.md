@@ -65,7 +65,8 @@ renderer plano, cheerio, hls.js. Datos locales en `%APPDATA%\ani-es-desktop\`
   (desactivable), Ajustes → Aplicación muestra estado, Descargar e Instalar.
 - Publicar versión: `npm version [patch|minor|major]` (crea el tag) →
   `git push` + `git push --tags`. La primera instalación es manual desde
-  Releases; el resto llega por aviso en app.
+  Releases; el resto llega por aviso en app. SIEMPRE se publica release
+  tras cada cambio, sin esperar a que lo pidan.
 
 ## Decisiones que respetar
 - No tocar la lógica de MonosChinos (solo se le cambió la URL base si hace falta).
