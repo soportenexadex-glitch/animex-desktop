@@ -97,6 +97,7 @@
     muteBtn: $('#muteBtn'),
     volumeSlider: $('#volumeSlider'),
     fsBtn: $('#fsBtn'),
+    fsSpeedBtn: $('#fsSpeedBtn'),
     cfgToggle: $('#cfgToggle'),
     cfgHeadToggle: $('#cfgHeadToggle'),
     cfgChevron: $('#cfgChevron'),
@@ -1308,13 +1309,32 @@
     const speed = Number(state.settings.player?.speed) || 1;
     el.video.playbackRate = speed;
     el.speedSelect.value = String(speed);
+    syncFsSpeedBtn();
   }
+
+  const FS_SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+  function syncFsSpeedBtn() {
+    if (!el.fsSpeedBtn) return;
+    const cur = Number(el.video.playbackRate) || Number(state.settings.player?.speed) || 1;
+    el.fsSpeedBtn.textContent = `${cur}×`;
+  }
+
+  if (el.fsSpeedBtn) el.fsSpeedBtn.addEventListener('click', async () => {
+    const cur = Number(el.video.playbackRate) || 1;
+    const next = FS_SPEEDS.find(s => s > cur + 1e-9) ?? FS_SPEEDS[0];
+    el.video.playbackRate = next;
+    el.speedSelect.value = String(next);
+    state.settings.player = { ...(state.settings.player || {}), speed: next };
+    try { await window.api.updatePlayerSettings({ speed: next }); } catch {}
+    syncFsSpeedBtn();
+  });
 
   el.speedSelect.addEventListener('change', async () => {
     const speed = Number(el.speedSelect.value) || 1;
     el.video.playbackRate = speed;
     state.settings.player = { ...(state.settings.player || {}), speed };
     try { await window.api.updatePlayerSettings({ speed }); } catch {}
+    syncFsSpeedBtn();
   });
 
   el.skipIntroBtn.addEventListener('click', () => {
