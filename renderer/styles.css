@@ -237,6 +237,8 @@ img { display: block; max-width: 100%; }
 }
 .player-card.open-cfg { overflow-y: auto; }
 .player-card:fullscreen, .player-card:fullscreen.open-cfg { overflow: hidden; }
+/* En pantalla completa solo la barra principal: la fila de Visto/Descargar/... estorba. */
+.player-card:fullscreen #cfgCard { display: none; }
 .player-card:fullscreen #cfgCard { overflow-y: auto; max-height: 45%; flex: none; }
 .cfg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .cfg-head-btn {
