@@ -1251,14 +1251,18 @@
 
   el.fsBtn.addEventListener('click', (e) => {
     e.currentTarget.blur();
-    const frame = el.video.parentElement;
+    // Toda la tarjeta (vídeo + barra propia) para no perder los controles.
+    const card = el.video.closest('.player-card') || el.video.parentElement;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else frame.requestFullscreen().catch(() => toast('No se pudo entrar en pantalla completa', 'error'));
+    else card.requestFullscreen().catch(() => toast('No se pudo entrar en pantalla completa', 'error'));
   });
 
   const toggleCfg = (btn) => {
     if (btn && btn.blur) btn.blur();
     const hidden = el.cfgBody.classList.toggle('hidden');
+    const card = el.cfgBody.closest('.player-card');
+    if (card) card.classList.toggle('open-cfg', !hidden);
+    el.cfgChevron.textContent = hidden ? '▸' : '▾';
     el.cfgChevron.textContent = hidden ? '▸' : '▾';
     el.cfgToggle.title = hidden ? 'Mostrar configuración' : 'Ocultar configuración';
     el.cfgHeadToggle.title = el.cfgToggle.title;
@@ -1875,7 +1879,7 @@
     else if (k === 'ArrowLeft') { v.currentTime = Math.max(0, v.currentTime - 10); handled(); }
     else if (k === 'ArrowUp') { v.volume = Math.min(1, v.volume + 0.05); handled(); }
     else if (k === 'ArrowDown') { v.volume = Math.max(0, v.volume - 0.05); handled(); }
-    else if (k === 'f' || k === 'F') { document.fullscreenElement ? document.exitFullscreen() : el.video.parentElement.requestFullscreen(); handled(); }
+    else if (k === 'f' || k === 'F') { if (document.fullscreenElement) { document.exitFullscreen(); } else { const card = el.video.closest('.player-card') || el.video.parentElement; card.requestFullscreen().catch(() => {}); } handled(); }
     else if (k === 'm' || k === 'M') { v.muted = !v.muted; el.muteBtn.textContent = v.muted ? '🔇' : '🔊'; handled(); }
     else if (k === 'n' || k === 'N') { el.nextEpBtn.click(); handled(); }
     else if (k === 'p' || k === 'P') { el.prevEpBtn.click(); handled(); }
