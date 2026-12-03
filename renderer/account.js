@@ -87,7 +87,8 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /config/auth {
-      allow read: if request.auth != null;
+      // Lectura pública: se necesita ANTES de iniciar sesión (botón Google).
+      allow read: if true;
       allow write: if isAdmin();
     }
   }
@@ -386,8 +387,10 @@ service cloud.firestore {
   async function getEffectiveGoogleCfg() {
     const local = getGoogleCfg();
     if (local.clientId) return local;
+    // Funciona también sin sesión (puerta de entrada): la lectura de este
+    // documento es pública, solo su escritura es de admin.
+    if (!db) return local;
     try {
-      if (!db || !currentUser) return local;
       const snap = await db.collection('config').doc('auth').get();
       const d = (snap && snap.exists && snap.data()) || {};
       if (d.googleClientId) return { clientId: d.googleClientId, clientSecret: d.googleClientSecret || '' };
