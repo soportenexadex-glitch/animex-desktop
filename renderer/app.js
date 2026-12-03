@@ -1257,6 +1257,39 @@
     else card.requestFullscreen().catch(() => toast('No se pudo entrar en pantalla completa', 'error'));
   });
 
+  // En pantalla completa la barra se oculta a los 5 s sin actividad para no
+  // tapar la reproducción; vuelve al mover el ratón o pulsar teclas. En pausa
+  // siempre se queda visible.
+  let fsIdleTimer = null;
+  function pokeFsUi() {
+    const card = el.video.closest('.player-card');
+    if (!card) return;
+    card.classList.remove('fs-idle');
+    if (fsIdleTimer) { clearTimeout(fsIdleTimer); fsIdleTimer = null; }
+    if (document.fullscreenElement && !el.video.paused) {
+      fsIdleTimer = setTimeout(() => {
+        if (document.fullscreenElement && !el.video.paused) card.classList.add('fs-idle');
+      }, 5000);
+    }
+  }
+  document.addEventListener('fullscreenchange', () => {
+    const card = el.video.closest('.player-card');
+    if (!card) return;
+    if (!document.fullscreenElement) {
+      if (fsIdleTimer) { clearTimeout(fsIdleTimer); fsIdleTimer = null; }
+      card.classList.remove('fs-idle');
+      return;
+    }
+    pokeFsUi();
+  });
+  ['mousemove', 'touchstart'].forEach(evName => {
+    const card = document.querySelector('.player-card');
+    if (card) card.addEventListener(evName, () => pokeFsUi(), { passive: true });
+  });
+  document.addEventListener('keydown', () => { if (document.fullscreenElement) pokeFsUi(); });
+  el.video.addEventListener('play', () => pokeFsUi());
+  el.video.addEventListener('pause', () => pokeFsUi());
+
   const toggleCfg = (btn) => {
     if (btn && btn.blur) btn.blur();
     const hidden = el.cfgBody.classList.toggle('hidden');

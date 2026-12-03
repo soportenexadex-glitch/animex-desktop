@@ -258,6 +258,9 @@ img { display: block; max-width: 100%; }
 .quick-mini:hover { border-color: rgba(255,106,61,0.4); }
 .quick-mini:disabled { opacity: 0.4; cursor: default; }
 .quick-mini.active { border-color: rgba(255,106,61,0.55); color: #ffb199; background: var(--accent-soft); }
+.player-bar { transition: opacity 0.3s ease; }
+.player-card:fullscreen.fs-idle { cursor: none; }
+.player-card:fullscreen.fs-idle .player-bar { opacity: 0; pointer-events: none; }
 .cfg-body { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .cfg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
 .cfg-field { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--muted); }
