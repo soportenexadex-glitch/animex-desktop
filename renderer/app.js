@@ -1799,7 +1799,8 @@
     const episodes = state.detailHistory?.episodes || {};
     const currentDone = !!episodes[currentEp]?.completed;
     el.watchedBtn.classList.toggle('active', currentDone);
-    el.watchedBtn.textContent = currentDone ? '✓ Visto' : '✓ Visto?';
+    const watchedLabel = el.watchedBtn.querySelector('.quick-label');
+    if (watchedLabel) watchedLabel.textContent = 'Visto';
     for (let i = 1; i <= max; i++) {
       const btn = document.createElement('button');
       btn.className = 'player-ep' + (i === currentEp ? ' active' : '');
