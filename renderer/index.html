@@ -201,6 +201,7 @@
             <div>
               <div id="profileEmailLabel" class="source-name"></div>
               <div class="muted small">Cuenta de AnimeX</div>
+              <div class="muted small">Mi código de amigo: <b id="myFriendCode">…</b> <button id="friendCodeCopyBtn" class="link-btn" type="button">Copiar</button></div>
             </div>
           </div>
           <div class="settings-grid">
@@ -219,9 +220,9 @@
         </div>
         <div class="settings-block">
           <h2>Amigos</h2>
-          <p class="muted settings-help">Añade amigos por su correo. Podrás compartirles listas de animes.</p>
+          <p class="muted settings-help">Añade amigos por su correo o su código de amigo. Podrás compartirles listas de animes.</p>
           <div class="settings-actions" style="margin-top:0">
-            <input id="friendEmailInput" class="search-input" type="email" placeholder="amigo@correo.com" />
+            <input id="friendEmailInput" class="search-input" type="text" placeholder="amigo@correo.com o CÓDIGO" />
             <button id="friendAddBtn" class="btn btn-primary">Añadir amigo</button>
           </div>
           <div id="friendsList" class="reports-list"></div>

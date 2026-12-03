@@ -57,6 +57,11 @@ service cloud.firestore {
       allow create, update: if request.auth != null
         && request.resource.data.uid == request.auth.uid;
     }
+    match /friendcodes/{code} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.resource.data.uid == request.auth.uid;
+    }
     match /friends/{userId}/list/{friendId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }

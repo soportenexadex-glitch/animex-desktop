@@ -146,17 +146,88 @@
     return friends;
   }
 
+  // Código de amigo estable: 8 letras/números derivados del uid (sin 0/O/1/I/L
+  // para no confundirlos). Igual en todos los equipos, sin sorteos ni choques.
+  const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  function friendCodeFor(uid) {
+    let h1 = 0x811c9dc5;
+    let h2 = 0x811c9dc5;
+    const s = String(uid || '');
+    for (let i = 0; i < s.length; i++) {
+      const ch = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 16777619);
+      h2 = Math.imul(h2 ^ (ch + 31), 16777619);
+    }
+    let s0 = h1 >>> 0;
+    let s1 = h2 >>> 0;
+    let out = '';
+    for (let i = 0; i < 8; i++) {
+      s0 = (Math.imul(s0, 1664525) + 1013904223) >>> 0;
+      s1 = (Math.imul(s1, 1664525) + 1013904223) >>> 0;
+      out += CODE_ALPHABET[(s0 + s1 + i) % CODE_ALPHABET.length];
+    }
+    return out;
+  }
+
+  async function ensureFriendCode() {
+    const c = ctx();
+    if (!c) return '';
+    const code = friendCodeFor(c.user.uid);
+    const lbl = $('myFriendCode');
+    if (lbl) lbl.textContent = code;
+    try {
+      await c.db.collection('profiles').doc(c.user.uid).set({ friendCode: code }, { merge: true });
+    } catch {}
+    try {
+      await c.db.collection('friendcodes').doc(code).set({ uid: c.user.uid }, { merge: true });
+    } catch {}
+    return code;
+  }
+
+  function copyFriendCode() {
+    const code = ($('myFriendCode') || {}).textContent || '';
+    if (!code || code === '…') { toast('Tu código aún se está generando…', true); return; }
+    const done = () => toast('Código copiado');
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done, () => toast('No se pudo copiar', true));
+      } else { toast('No se pudo copiar', true); }
+    } catch {
+      toast('No se pudo copiar', true);
+    }
+  }
+
   async function addFriend() {
     const c = ctx();
     if (!c) { toast('Inicia sesión primero', true); return; }
     const input = $('friendEmailInput');
-    const raw = input && input.value ? input.value.trim().toLowerCase() : '';
-    if (!raw || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(raw)) { toast('Escribe un correo válido', true); return; }
-    if (raw === (c.user.email || '').toLowerCase()) { toast('Ese eres tú', true); return; }
+    const raw = input && input.value ? input.value.trim() : '';
+    if (!raw) { toast('Escribe un correo o un código', true); return; }
     try {
-      const hit = await c.db.collection('emails').doc(raw).get();
-      if (!hit || !hit.exists) { toast('Ese correo aún no tiene cuenta en AnimeX', true); return; }
-      const data = hit.data() || {};
+      let data = null;
+      let label = raw;
+      if (raw.includes('@')) {
+        // Por correo.
+        const key = raw.toLowerCase();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(key)) { toast('Escribe un correo válido', true); return; }
+        if (key === (c.user.email || '').toLowerCase()) { toast('Ese eres tú', true); return; }
+        const hit = await c.db.collection('emails').doc(key).get();
+        if (!hit || !hit.exists) { toast('Ese correo aún no tiene cuenta en AnimeX', true); return; }
+        data = hit.data() || {};
+      } else {
+        // Por código de amigo.
+        const code = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (code.length < 4) { toast('Ese código no vale, revisa que esté bien copiado', true); return; }
+        const hit = await c.db.collection('friendcodes').doc(code).get();
+        if (!hit || !hit.exists) { toast('No existe nadie con ese código', true); return; }
+        const fid0 = (hit.data() || {}).uid;
+        if (!fid0) { toast('No se pudo identificar a ese usuario', true); return; }
+        if (fid0 === c.user.uid) { toast('Ese eres tú', true); return; }
+        const prof = await c.db.collection('profiles').doc(fid0).get().catch(() => null);
+        const p = (prof && prof.exists && prof.data()) || {};
+        data = { uid: fid0, email: p.email || '', displayName: p.displayName || 'Amigo', photoURL: p.photoURL || '' };
+        label = data.displayName;
+      }
       const fid = data.uid;
       if (!fid) { toast('No se pudo identificar a ese usuario', true); return; }
       const already = await c.db.collection('friends').doc(c.user.uid).collection('list').doc(fid).get();
@@ -414,6 +485,7 @@
   function onView(name) {
     if (name === 'profile') {
       loadProfile();
+      ensureFriendCode().catch(() => {});
       loadFriends();
     } else if (name === 'shared') {
       loadShares();
@@ -432,6 +504,7 @@
       const on = (id, fn) => { const b = $(id); if (b) b.addEventListener('click', fn); };
       on('profileSaveBtn', saveProfile);
       on('friendAddBtn', addFriend);
+      on('friendCodeCopyBtn', copyFriendCode);
       on('sharedNewBtn', () => openCreatePanel(true));
       on('sharedCancelBtn', () => openCreatePanel(false));
       on('sharedCreateBtn', createSharedList);
@@ -442,6 +515,7 @@
     const on = (id, fn) => { const b = $(id); if (b) b.addEventListener('click', fn); };
     on('profileSaveBtn', saveProfile);
     on('friendAddBtn', addFriend);
+    on('friendCodeCopyBtn', copyFriendCode);
     on('sharedNewBtn', () => openCreatePanel(true));
     on('sharedCancelBtn', () => openCreatePanel(false));
     on('sharedCreateBtn', createSharedList);
