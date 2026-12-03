@@ -1,6 +1,6 @@
 {
   "name": "ani-es-desktop",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Interfaz de escritorio para ver anime en español aprovechando la lógica de ani-es/jkanime.net",
   "main": "src/main.js",
   "author": "",
