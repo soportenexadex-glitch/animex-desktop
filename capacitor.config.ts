@@ -1,7 +1,7 @@
 import { CapacitorConfig } from '@capacitor/core';
 
 const config: CapacitorConfig = {
-  appId: 'com.animex.app',
+  appId: 'com.widox.animex',
   appName: 'AnimeX',
   webDir: 'mobile-www',
   android: {

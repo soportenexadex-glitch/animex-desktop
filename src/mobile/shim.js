@@ -7,6 +7,7 @@ import { Buffer as Buf } from 'buffer';
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import { App } from '@capacitor/app';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import * as store from './store-mobile.js';
 import { getProviderForSource } from '../providers/index.js';
 import * as aniskip from '../aniskip.js';
@@ -352,7 +353,19 @@ const api = {
   },
   dataReset: async () => store.resetActive(),
 
-  googleSignIn: async () => { throw new Error('En Android usa tu correo por ahora (Google llegará con la próxima versión)'); },
+  googleSignIn: async () => {
+    try {
+      const res = await FirebaseAuthentication.signIn({ providerId: 'google.com' });
+      const idToken = res && (res.idToken || (res.user && res.user.idToken));
+      if (!idToken || !window.firebase || !window.firebase.auth) throw new Error('Sin token de Google');
+      const cred = window.firebase.auth.GoogleAuthProvider.credential(idToken, null);
+      await window.firebase.auth().signInWithCredential(cred);
+      emitStoreChanged();
+      return { ok: true };
+    } catch (e) {
+      throw new Error('No se pudo entrar con Google: ' + ((e && e.message) || e));
+    }
+  },
   onStoreChanged: (cb) => {
     const handler = () => cb();
     storeListeners.add(handler);

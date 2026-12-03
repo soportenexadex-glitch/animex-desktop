@@ -1,4 +1,4 @@
-package com.animex.app;
+package com.widox.animex;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

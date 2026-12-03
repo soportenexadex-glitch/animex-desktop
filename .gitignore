@@ -4,6 +4,7 @@ mobile-www/
 android/.gradle/
 android/app/build/
 android/local.properties
+android/app/google-services.json
 *.log
 .DS_Store
 Thumbs.db
