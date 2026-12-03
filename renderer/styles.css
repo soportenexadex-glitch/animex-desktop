@@ -415,6 +415,16 @@ a { color: var(--accent-2); }
   font-size: 0.72rem; font-weight: 700; border-radius: 999px; padding: 3px 8px;
   box-shadow: 0 4px 14px rgba(0,0,0,0.4);
 }
+.card-fav {
+  position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px;
+  border-radius: 50%; border: 1px solid var(--line); cursor: pointer;
+  background: rgba(10, 15, 25, 0.78); color: #fff; font-size: 1rem; line-height: 1;
+  display: grid; place-items: center; opacity: 0; transition: 0.15s ease;
+  backdrop-filter: blur(4px);
+}
+.anime-card:hover .card-fav, .anime-card:focus-within .card-fav { opacity: 1; }
+.card-fav.active { opacity: 1; color: #ffcf4d; border-color: rgba(255,207,77,0.5); }
+.card-fav:hover { transform: scale(1.12); }
 
 /* ---------- Estadísticas ---------- */
 .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 22px; }

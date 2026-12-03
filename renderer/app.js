@@ -429,6 +429,8 @@
   function initFilters() {
     fillSelect(el.genreSelect, GENRES);
     fillSelect(el.typeSelect, TYPES);
+    // En MonosChinos el tipo es Anime por defecto.
+    el.typeSelect.value = 'anime';
     const years = [['', 'Año: todos']];
     for (let y = 2026; y >= 1970; y--) years.push([String(y), String(y)]);
     fillSelect(el.yearSelect, years);
@@ -1886,7 +1888,10 @@
       el.favoritesList.innerHTML = '';
       el.favoritesEmpty.classList.toggle('hidden', favs.length > 0);
       for (const item of favs) {
-        const card = makeAnimeCard(item, { meta: item.episodeCount ? `${item.episodeCount} eps` : 'Favorito' });
+        const card = makeAnimeCard(item, {
+          meta: item.episodeCount ? `${item.episodeCount} eps` : 'Favorito',
+          onToggle: () => loadFavorites(),
+        });
         if (item.newEpisodes > 0) {
           const badge = document.createElement('span');
           badge.className = 'card-badge';
@@ -2023,6 +2028,38 @@
         <div class="anime-card-meta"><span class="pill">${escapeHtml(opts.meta || 'Anime')}</span></div>
       </div>`;
     hideBrokenImage(card.querySelector('img'));
+    const animeUrl = item.url || item.href || '';
+    const favBtn = document.createElement('button');
+    favBtn.className = 'card-fav';
+    favBtn.textContent = '☆';
+    favBtn.title = 'Añadir a favoritos';
+    const paintFav = (isFav) => {
+      favBtn.textContent = isFav ? '★' : '☆';
+      favBtn.classList.toggle('active', !!isFav);
+      favBtn.title = isFav ? 'Quitar de favoritos' : 'Añadir a favoritos';
+    };
+    if (animeUrl) {
+      window.api.isFavorite(animeUrl).then(r => paintFav(!!(r && r.favorite))).catch(() => {});
+    }
+    favBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!animeUrl) return;
+      try {
+        const res = await window.api.toggleFavorite({
+          animeUrl,
+          title: item.title || '',
+          image: item.image || '',
+          sourceId: item.sourceId || state.settings.activeSourceId,
+          episodeCount: Number(item.episodeCount) || 0,
+        });
+        paintFav(!!res.favorite);
+        toast(res.favorite ? 'Añadido a favoritos' : 'Quitado de favoritos');
+        if (typeof opts.onToggle === 'function') await opts.onToggle(res);
+      } catch {
+        toast('No se pudo actualizar favoritos', 'error');
+      }
+    });
+    card.appendChild(favBtn);
     card.addEventListener('click', () => openAnime(item));
     return card;
   }
