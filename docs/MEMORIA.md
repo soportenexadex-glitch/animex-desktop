@@ -1,0 +1,75 @@
+# AnimeX Desktop — Memoria del proyecto
+
+> Este archivo existe para retomar el trabajo sin contexto previo. Leer primero.
+> Última actualización: 2026-12-03. Versión publicada: v0.1.0.
+
+## Qué es
+App de escritorio (Electron) para ver anime en español. Stack: Electron +
+renderer plano, cheerio, hls.js. Datos locales en `%APPDATA%\ani-es-desktop\`
+(un fichero `ani-es-data-<uid>.json` por cuenta + `ani-es-data.json` legado vacío
++ `ani-es-session.json` con el uid activo). Sin sincronización AniList/MyAnimeList.
+
+## Fuentes de streaming
+- **MonosChinos** (`monoschinos`, base `https://vww.monoschinos2.net`):
+  BLOQUEADA por operadores españoles (página judicial de cultura.gob.es, 443
+  muere). Código intacto pero inútil en España. NO tocar su lógica.
+- **JKanime** (`jkanime`, `https://jkanime.net`): fuente activa por defecto.
+  `getEpisodeStream` itera y valida en paralelo: jkplayer directo, vídeo en
+  página, mp4upload, mediafire. Si no hay directo, main.js prueba embeds por
+  ventana oculta y deja **Mega en iframe** como último recurso.
+- **AnimeFLV** (`animeflv`, `https://animeflv.or.at`, clon WordPress):
+  búsqueda WP `/?s=` + filtro local, ficha con episodios en JSON embebido
+  (solo el último rango) + respaldo por sitemap para viejos, HLS zilla
+  (Cloudflare lo bloquea fuera del navegador: validar solo playlist NO basta;
+  hoy cae a embeds/Mega), mp4upload, filemoon/voe por ventana oculta,
+  Mega embed transformado de la tabla de descargas.
+- Validador HLS compartido: `src/hlsvalidate.js` (variantes, anti-bucles,
+  segmentos reales, descarta señuelos <90 s; admite `referer` opcional).
+- Failover del reproductor: al fallar un servidor salta solo al siguiente
+  (máx. 2 reintentos, `exclude` + `serverUrl` estable por servidor).
+- Selector de fuente en el topbar; la lista es COMPARTIDA (ver Cuentas).
+
+## Cuentas y nube (Firebase)
+- Proyecto: **animex-960c2**. Auth: correo+contraseña y Google.
+- Login Google por loopback (navegador del sistema + `auth:google` en main).
+  Las credenciales OAuth de escritorio viven en **Firestore `config/auth`**
+  (doc `{googleClientId, googleClientSecret}`), NUNCA en el repo (GitHub
+  Push Protection las bloquea). El formulario de Ajustes es anulación manual.
+- Datos por usuario en `users/{uid}`: historial, favoritos, listas, ajustes,
+  `updatedAt`. Gana el más nuevo. Subida con debounce (~8 s) + anti-eco.
+- Reglas Firestore: ver `renderer/account.js` → `RULES_TEXT` (fuente de
+  verdad para el botón Copiar). No duplicarlas aquí para no desincronizar.
+- Admin: **joshuaazorperez@gmail.com** (constante `ADMIN_EMAILS` + función
+  `isAdmin()` en reglas). Ve reportes y edita fuentes.
+
+## Funciones sociales
+- Perfil editable (nombre + URL de foto), chip arriba-derecha.
+- Amigos por correo (`profiles/{uid}`, índice `emails/{correo}`).
+- Listas compartidas de animes (`shares/{uid}/lists/{id}`), sección
+  Compartidos con Recibidas/Mías. Son copias, no se auto-actualizan.
+- Reportes de caídos (`reports/{uid...}` → colección `reports`), panel admin
+  en Ajustes con Revisar (abre el episodio) y Arreglado.
+- Salas para ver juntos (`rooms/{code}` + `members`): cada uno resuelve su
+  stream; se sincroniza posición/pausa/velocidad siguiendo al anfitrión
+  (listener en tiempo real + sondeo de seguridad cada 5 s). El anfitrión
+  publica también el episodio; el seguidor cambia solo (silenciado para
+  autoplay y devuelve el sonido). Relevo si el host cae (>45 s).
+
+## Actualizaciones
+- Repo: `soportenexadex-glitch/animex-desktop` (público). Releases con
+  instalador NSIS (`AnimeX-Setup-X.Y.Z.exe` + `latest.yml`) vía workflow
+  `.github/workflows/release.yml` (tag `v*` → compila y publica).
+- electron-updater en modo **manual con aviso**: comprueba al arrancar
+  (desactivable), Ajustes → Aplicación muestra estado, Descargar e Instalar.
+- Publicar versión: `npm version [patch|minor|major]` (crea el tag) →
+  `git push` + `git push --tags`. La primera instalación es manual desde
+  Releases; el resto llega por aviso en app.
+
+## Decisiones que respetar
+- No tocar la lógica de MonosChinos (solo se le cambió la URL base si hace falta).
+- Nada de acciones manuales para saltar intros: solo base de datos o forzados
+  verificados (`src/aniskip.js` → `MANUAL_SKIPS` por URL exacta).
+- Todo en español, sin emojis salvo petición.
+- No commitear secretos: ni `GOCSPX-…`, ni client IDs OAuth, ni tokens.
+  Credenciales compartidas → Firestore `config/*`. Local overrides → sin commit.
+- Verificar con `node --check` + pruebas CDP antes de dar por hecho nada.
