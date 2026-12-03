@@ -377,6 +377,53 @@ service cloud.firestore {
     }
   }
 
+  async function runMobileDiag() {
+    const out = $('authDiagOut');
+    const directRow = $('authDirectRow');
+    if (out) {
+      out.classList.remove('hidden');
+      out.textContent = 'Comprobando…';
+    }
+    if (directRow) directRow.classList.add('hidden');
+    try {
+      if (!window.api || !window.api.netDiag) {
+        if (out) out.textContent = 'Diagnóstico no disponible en esta versión.';
+        return;
+      }
+      const r = await window.api.netDiag();
+      const line = (name, v) => {
+        if (!v) return `${name}: sin datos`;
+        if (v.ok) return `${name}: OK (${v.ms} ms${v.status ? ', HTTP ' + v.status : ''})`;
+        return `${name}: FALLO (${v.ms || '?'} ms): ${v.error || '?'}`;
+      };
+      const lines = [
+        `Internet (navegador): ${r.online === null ? '?' : (r.online ? 'sí' : 'NO')}`,
+        line('Directa WebView', r.plain),
+        line('Puente nativo', r.native),
+        line('Servidor Google', r.firebase),
+        `Modo: ${r.directFetch ? 'conexión directa' : 'puente nativo'}`,
+      ];
+      if (out) out.textContent = lines.join('\n');
+      const nativeOk = !!(r.native && r.native.ok);
+      const plainOk = !!(r.plain && r.plain.ok);
+      if (!nativeOk && plainOk && directRow) directRow.classList.remove('hidden');
+      if (nativeOk || plainOk) toast('Hay conexión: prueba a entrar de nuevo');
+    } catch (e) {
+      if (out) out.textContent = 'No se pudo diagnosticar: ' + ((e && e.message) || e);
+    }
+  }
+
+  async function enableMobileDirect() {
+    try {
+      if (window.api && window.api.setDirectFetch) await window.api.setDirectFetch(true);
+      toast('Conexión directa activada. Prueba a entrar.');
+      const directRow = $('authDirectRow');
+      if (directRow) directRow.classList.add('hidden');
+    } catch (e) {
+      toast('No se pudo cambiar: ' + ((e && e.message) || e), true);
+    }
+  }
+
   async function doReset(prefix = 'account') {
     if (!ensureFirebase()) return;
     const { email } = creds(prefix);
@@ -560,6 +607,15 @@ service cloud.firestore {
     on('authRegisterBtn', () => doRegister('auth'));
     on('authGoogleBtn', doGoogle);
     on('authResetBtn', () => doReset('auth'));
+    on('authDiagBtn', runMobileDiag);
+    on('authDirectBtn', enableMobileDirect);
+    // Diagnóstico de red: solo tiene sentido en la app móvil.
+    try {
+      if (window.api && window.api.__mobile) {
+        const row = $('authDiagRow');
+        if (row) row.classList.remove('hidden');
+      }
+    } catch {}
     on('accountLogoutBtn', doLogout);
     on('accountSyncBtn', () => initialSync(true));
     on('wipeAccountBtn', doWipeAccount);

@@ -81,13 +81,19 @@ async function nativeFetchWrap(url, init = {}) {
 }
 
 async function mobileFetch(url, init = {}) {
-  try {
-    if (Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) {
-      return await nativeFetchWrap(url, init);
-    }
-  } catch {}
+  if (!isDirectFetch()) {
+    try {
+      if (Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) {
+        return await nativeFetchWrap(url, init);
+      }
+    } catch {}
+  }
   if (!nativeFetch) throw new Error('fetch no disponible');
   return nativeFetch(url, init);
+}
+
+function isDirectFetch() {
+  try { return localStorage.getItem('animex.mobile.directFetch') === '1'; } catch { return false; }
 }
 
 if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
@@ -428,6 +434,56 @@ const api = {
   },
   getAppUpdatesAuto: async () => ({ value: store.getAppUpdatesAuto() }),
   setAppUpdatesAuto: async (value) => ({ value: store.setAppUpdatesAuto(value) }),
+
+  __mobile: true,
+
+  // Diagnóstico de red: compara fetch directo del WebView contra el puente
+  // nativo y prueba el endpoint de Firebase. Para el botón "Diagnosticar".
+  netDiag: async () => {
+    const out = {
+      online: (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') ? navigator.onLine : null,
+      ua: (typeof navigator !== 'undefined' && navigator.userAgent) || '',
+      directFetch: isDirectFetch(),
+      isNative: false,
+      plain: null,
+      native: null,
+      firebase: null,
+    };
+    try { out.isNative = !!(Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); } catch {}
+    const t = async (fn) => {
+      const t0 = Date.now();
+      try {
+        const r = await fn();
+        return { ok: true, status: r && r.status, ms: Date.now() - t0 };
+      } catch (e) {
+        return { ok: false, error: String((e && e.message) || e).slice(0, 140), ms: Date.now() - t0 };
+      }
+    };
+    const probe = 'https://www.google.com/generate_204';
+    if (typeof window.__animexOrigFetch === 'function') {
+      out.plain = await t(() => window.__animexOrigFetch(probe, { method: 'GET', signal: AbortSignal.timeout(10000) }));
+    } else {
+      out.plain = { ok: false, error: 'sin fetch original' };
+    }
+    if (out.isNative) {
+      out.native = await t(async () => {
+        const r = await CapacitorHttp.request({ url: probe, method: 'GET', responseType: 'text', connectTimeout: 10000, readTimeout: 10000 });
+        if (r.status !== 200 && r.status !== 204) throw new Error('HTTP ' + r.status);
+        return { status: r.status };
+      });
+    } else {
+      out.native = { ok: false, error: 'no nativo' };
+    }
+    out.firebase = await t(async () => {
+      const r = await window.fetch('https://identitytoolkit.googleapis.com/', { method: 'GET', signal: AbortSignal.timeout(10000) });
+      return { status: r.status };
+    });
+    return out;
+  },
+  setDirectFetch: async (value) => {
+    try { localStorage.setItem('animex.mobile.directFetch', value ? '1' : '0'); } catch {}
+    return { directFetch: isDirectFetch() };
+  },
 };
 
 function compareVersions(a, b) {
