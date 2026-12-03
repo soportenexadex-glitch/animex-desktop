@@ -47,7 +47,8 @@
       "shortcutName": "AnimeX"
     },
     "publish": {
-      "provider": "github"
+      "provider": "github",
+      "releaseType": "release"
     }
   }
 }
