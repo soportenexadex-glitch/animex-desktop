@@ -42,8 +42,7 @@
       "icon": "assets/animex-logo.ico"
     },
     "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
+      "oneClick": true,
       "shortcutName": "AnimeX"
     },
     "publish": {
