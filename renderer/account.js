@@ -25,7 +25,7 @@
   const DEFAULT_GOOGLE_CFG = { clientId: '', clientSecret: '' };
 
   // Correos con permiso de ver reportes y marcarlos como arreglados.
-  const ADMIN_EMAILS = ['joshuaazorperez@gmail.com'];
+  const ADMIN_EMAILS = ['joshuaazorperez@gmail.com', 'animex@gmail.com'];
   function isAdminEmail(email) {
     return !!email && ADMIN_EMAILS.some(a => String(a).toLowerCase() === String(email).toLowerCase());
   }
@@ -33,7 +33,7 @@
   const RULES_TEXT = `rules_version = '2';
 service cloud.firestore {
   function isAdmin() {
-    return request.auth != null && request.auth.token.email in ['joshuaazorperez@gmail.com'];
+    return request.auth != null && request.auth.token.email in ['joshuaazorperez@gmail.com', 'animex@gmail.com'];
   }
   match /databases/{database}/documents {
     match /users/{userId} {

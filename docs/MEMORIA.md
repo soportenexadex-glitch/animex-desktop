@@ -41,8 +41,9 @@ renderer plano, cheerio, hls.js. Datos locales en `%APPDATA%\ani-es-desktop\`
   `updatedAt`. Gana el más nuevo. Subida con debounce (~8 s) + anti-eco.
 - Reglas Firestore: ver `renderer/account.js` → `RULES_TEXT` (fuente de
   verdad para el botón Copiar). No duplicarlas aquí para no desincronizar.
-- Admin: **joshuaazorperez@gmail.com** (constante `ADMIN_EMAILS` + función
-  `isAdmin()` en reglas). Ve reportes y edita fuentes.
+- Admin: **joshuaazorperez@gmail.com** + cuenta de pruebas **animex@gmail.com**
+  (constante `ADMIN_EMAILS` + función `isAdmin()` en reglas). Ven reportes y
+  editan fuentes. La cuenta de pruebas se usa para verificaciones con CDP.
 
 ## Funciones sociales
 - Perfil editable (nombre + URL de foto), chip arriba-derecha.
