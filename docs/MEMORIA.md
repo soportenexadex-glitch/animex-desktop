@@ -1,7 +1,9 @@
 # AnimeX Desktop — Memoria del proyecto
 
 > Este archivo existe para retomar el trabajo sin contexto previo. Leer primero.
-> Última actualización: 2026-12-03. Versión publicada: v0.1.0.
+> Última actualización: 2026-12-04. Versión publicada: v0.4.4.
+> Fondo de app: `assets/app-bg.png` (wallpaper habitación anime) fijo detrás
+> con velo oscuro en `body::before/::after`; sidebar semitransparente con blur.
 
 ## Qué es
 App de escritorio (Electron) para ver anime en español. Stack: Electron +

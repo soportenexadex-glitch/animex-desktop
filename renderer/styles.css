@@ -17,6 +17,15 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: 'Outfit', system-ui, sans-serif; }
+/* ---------- Fondo de la app (wallpaper fijo + velo para legibilidad) ---------- */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: url('../assets/app-bg.png') center / cover no-repeat fixed;
+}
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(11,15,23,0.84) 0%, rgba(11,15,23,0.88) 100%);
+}
 button, input { font: inherit; }
 img { display: block; max-width: 100%; }
 
@@ -31,10 +40,11 @@ img { display: block; max-width: 100%; }
 *::-webkit-scrollbar-thumb:hover { background: var(--accent-2); }
 *::-webkit-scrollbar-corner { background: transparent; }
 
-.app { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+.app { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; position: relative; z-index: 1; }
 .sidebar {
   border-right: 1px solid var(--line);
-  background: linear-gradient(180deg, #0d1420 0%, #0a1019 100%);
+  background: linear-gradient(180deg, rgba(13,20,32,0.86) 0%, rgba(10,16,25,0.88) 100%);
+  backdrop-filter: blur(8px);
   padding: 28px 18px;
   display: flex; flex-direction: column; gap: 28px;
   position: sticky; top: 0; height: 100vh;
