@@ -39,7 +39,7 @@
       subtitleTrack: null,
       subtitleTimer: null,
     },
-    settings: { activeSourceId: 'monoschinos', sources: [], player: {}, checkUpdatesOnStart: true },
+    settings: { activeSourceId: 'monoschinos', sources: [], player: {}, checkUpdatesOnStart: true, theme: 'habitacion' },
     lists: [],
     activeList: 'later',
     updatesRunning: false,
@@ -164,7 +164,35 @@
     miniSlot: $('#miniSlot'),
     miniTitle: $('#miniTitle'),
     miniClose: $('#miniClose'),
+    themeGrid: $('#themeGrid'),
   };
+
+  // ---------------- Temas de apariencia (Ajustes → Apariencia) ----------------
+  const VALID_THEMES = ['habitacion', 'clasico', 'sakura', 'oceano'];
+  function currentThemeId() {
+    const t = state.settings && state.settings.theme;
+    return VALID_THEMES.includes(t) ? t : 'habitacion';
+  }
+  function paintTheme() {
+    const id = currentThemeId();
+    document.body.dataset.theme = id;
+    if (!el.themeGrid) return;
+    for (const card of el.themeGrid.querySelectorAll('.theme-card')) {
+      card.classList.toggle('selected', card.dataset.theme === id);
+    }
+  }
+  async function setTheme(id) {
+    if (!VALID_THEMES.includes(id)) return;
+    document.body.dataset.theme = id;
+    state.settings.theme = id;
+    paintTheme();
+    try {
+      if (window.api.setTheme) await window.api.setTheme(id);
+      toast('Tema aplicado');
+    } catch (e) {
+      toast('No se pudo guardar el tema', 'error');
+    }
+  }
 
   // Mini-reproductor: al salir de la vista del reproductor con algo en
   // reproducción, el <video>/<iframe> se traslada tal cual a la ventanita
@@ -272,6 +300,7 @@
       state.settings = s;
       renderSourceSelect();
       syncPlayerSettingsUI();
+      paintTheme();
       applySubtitleStyle();
     } catch (e) {
       console.error('loadSettings failed', e);
@@ -385,6 +414,7 @@
       list.appendChild(item);
     }
     syncPlayerSettingsUI();
+    paintTheme();
   }
 
   el.sourceSelect.addEventListener('change', async (e) => {
@@ -414,6 +444,15 @@
       toast(err.message || 'No se pudo añadir la fuente', 'error');
     }
   });
+
+  // ---------------- Temas de apariencia ----------------
+  if (el.themeGrid) {
+    el.themeGrid.addEventListener('click', (e) => {
+      const card = e.target.closest('.theme-card');
+      if (card && card.dataset.theme) setTheme(card.dataset.theme);
+    });
+  }
+  paintTheme();
 
   // ---------------- Filters ----------------
   function fillSelect(sel, options, placeholder) {

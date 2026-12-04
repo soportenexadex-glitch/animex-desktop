@@ -70,6 +70,7 @@ contextBridge.exposeInMainWorld('api', {
   setAlwaysOnTop: (value) => ipcRenderer.invoke('window:always-on-top', { value }),
   updatePlayerSettings: (patch) => ipcRenderer.invoke('player:update-settings', patch),
   setCheckUpdatesOnStart: (value) => ipcRenderer.invoke('settings:check-updates-on-start', { value }),
+  setTheme: (theme) => ipcRenderer.invoke('settings:set-theme', { theme }),
   getAppUpdatesAuto: () => ipcRenderer.invoke('settings:get-app-updates-auto'),
   setAppUpdatesAuto: (value) => ipcRenderer.invoke('settings:set-app-updates-auto', { value }),
 

@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="./styles.css" />
   <style id="subtitleCueStyle"></style>
 </head>
-<body>
+<body data-theme="habitacion">
   <div id="authGate">
     <div class="auth-card">
       <div class="auth-brand">
@@ -417,6 +417,29 @@
           <div>
             <h1>Ajustes</h1>
             <p class="muted">Configura las fuentes de scraping. La fuente activa se usa para búsquedas y reproducción.</p>
+          </div>
+        </div>
+
+        <div class="settings-block" id="themeBlock">
+          <h2>Apariencia</h2>
+          <p class="muted settings-help">Elige el fondo y el color de la app. Se guarda en tu cuenta y se sincroniza en la nube.</p>
+          <div class="theme-grid" id="themeGrid">
+            <button class="theme-card" data-theme="habitacion" type="button">
+              <div class="theme-thumb th-habitacion"><span class="theme-dot dt-habitacion"></span></div>
+              <div class="theme-body"><div class="theme-name">Habitación</div><div class="theme-desc">Fondo nuevo · naranja</div></div>
+            </button>
+            <button class="theme-card" data-theme="clasico" type="button">
+              <div class="theme-thumb th-clasico"><span class="theme-dot dt-clasico"></span></div>
+              <div class="theme-body"><div class="theme-name">Clásico</div><div class="theme-desc">Fondo anterior · naranja</div></div>
+            </button>
+            <button class="theme-card" data-theme="sakura" type="button">
+              <div class="theme-thumb th-sakura"><span class="theme-dot dt-sakura"></span></div>
+              <div class="theme-body"><div class="theme-name">Sakura</div><div class="theme-desc">Fondo nuevo · rosa</div></div>
+            </button>
+            <button class="theme-card" data-theme="oceano" type="button">
+              <div class="theme-thumb th-oceano"><span class="theme-dot dt-oceano"></span></div>
+              <div class="theme-body"><div class="theme-name">Océano</div><div class="theme-desc">Fondo anterior · azul</div></div>
+            </button>
           </div>
         </div>
 

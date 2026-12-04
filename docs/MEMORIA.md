@@ -2,8 +2,10 @@
 
 > Este archivo existe para retomar el trabajo sin contexto previo. Leer primero.
 > Última actualización: 2026-12-04. Versión publicada: v0.4.4.
-> Fondo de app: `assets/app-bg.png` (wallpaper habitación anime) fijo detrás
-> con velo oscuro en `body::before/::after`; sidebar semitransparente con blur.
+> Fondo de app: `assets/app-bg.png` (wallpaper habitación anime) + `assets/login-bg.jpg`.
+> 4 temas en Ajustes → Apariencia (`body[data-theme]`): Habitación (nuevo+naranja),
+> Clásico (anterior+naranja), Sakura (nuevo+rosa), Océano (anterior+azul).
+> `settings.theme` con `settings:set-theme` (desktop+móvil), se sincroniza en la nube.
 
 ## Qué es
 App de escritorio (Electron) para ver anime en español. Stack: Electron +

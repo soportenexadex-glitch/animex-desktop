@@ -17,15 +17,62 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: 'Outfit', system-ui, sans-serif; }
-/* ---------- Fondo de la app (wallpaper fijo + velo para legibilidad) ---------- */
+/* ---------- Temas de la app (Ajustes → Apariencia) ---------- */
+/* El fondo alterna entre los dos wallpapers: app-bg.png (nuevo) y login-bg.jpg (anterior). */
 body::before {
   content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
-  background: url('../assets/app-bg.png') center / cover no-repeat fixed;
+  background-image: var(--wallpaper, url('../assets/app-bg.png'));
+  background-position: center; background-size: cover; background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 body::after {
   content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
-  background: linear-gradient(180deg, rgba(11,15,23,0.84) 0%, rgba(11,15,23,0.88) 100%);
+  background: var(--veil, linear-gradient(180deg, rgba(11,15,23,0.84) 0%, rgba(11,15,23,0.88) 100%));
 }
+/* Habitación: fondo nuevo + naranja */
+body[data-theme="habitacion"] {
+  --accent: #ff6a3d; --accent-2: #ff946f; --accent-soft: rgba(255,106,61,0.14);
+  --wallpaper: url('../assets/app-bg.png');
+  --veil: linear-gradient(180deg, rgba(11,15,23,0.84) 0%, rgba(11,15,23,0.88) 100%);
+}
+/* Clásico: fondo anterior + naranja */
+body[data-theme="clasico"] {
+  --accent: #ff6a3d; --accent-2: #ff946f; --accent-soft: rgba(255,106,61,0.14);
+  --wallpaper: url('../assets/login-bg.jpg');
+  --veil: linear-gradient(180deg, rgba(11,15,23,0.84) 0%, rgba(11,15,23,0.88) 100%);
+}
+/* Sakura: fondo nuevo + rosa */
+body[data-theme="sakura"] {
+  --accent: #ff5e8a; --accent-2: #ff9ebb; --accent-soft: rgba(255,94,138,0.14);
+  --wallpaper: url('../assets/app-bg.png');
+  --veil: linear-gradient(180deg, rgba(26,12,20,0.82) 0%, rgba(16,10,22,0.88) 100%);
+}
+/* Océano: fondo anterior + azul */
+body[data-theme="oceano"] {
+  --accent: #5b8cff; --accent-2: #8fb4ff; --accent-soft: rgba(91,140,255,0.14);
+  --wallpaper: url('../assets/login-bg.jpg');
+  --veil: linear-gradient(180deg, rgba(8,14,28,0.84) 0%, rgba(8,12,26,0.88) 100%);
+}
+
+/* ---------- Tarjetas de tema ---------- */
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
+.theme-card {
+  border: 1px solid var(--line); border-radius: 14px; overflow: hidden; cursor: pointer;
+  background: var(--bg-elev); color: var(--text); padding: 0; text-align: left; transition: 0.18s ease;
+}
+.theme-card:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.2); }
+.theme-card.selected { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.theme-thumb { height: 84px; background-position: center; background-size: cover; background-repeat: no-repeat; position: relative; }
+.theme-thumb.th-habitacion, .theme-thumb.th-sakura { background-image: url('../assets/app-bg.png'); }
+.theme-thumb.th-clasico, .theme-thumb.th-oceano { background-image: url('../assets/login-bg.jpg'); }
+.theme-thumb::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, rgba(0,0,0,0.55)); }
+.theme-dot { position: absolute; right: 10px; bottom: 10px; width: 16px; height: 16px; border-radius: 50%; z-index: 1; border: 2px solid rgba(255,255,255,0.8); }
+.theme-dot.dt-habitacion, .theme-dot.dt-clasico { background: #ff6a3d; }
+.theme-dot.dt-sakura { background: #ff5e8a; }
+.theme-dot.dt-oceano { background: #5b8cff; }
+.theme-body { padding: 10px 12px; }
+.theme-name { font-weight: 700; font-size: 0.92rem; }
+.theme-desc { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
 button, input { font: inherit; }
 img { display: block; max-width: 100%; }
 

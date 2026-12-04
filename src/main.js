@@ -488,6 +488,10 @@ function registerIpc() {
     value: store.setCheckUpdatesOnStart(value),
   }));
 
+  ipcMain.handle('settings:set-theme', async (_e, { theme }) => ({
+    theme: store.setTheme(theme),
+  }));
+
   // Actualizaciones de la app (GitHub Releases). En desarrollo no aplica.
   ipcMain.handle('app:get-version', async () => updater.getAppVersion());
   ipcMain.handle('app:get-update-status', async () => updater.getStatus());

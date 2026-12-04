@@ -25,6 +25,13 @@ const DEFAULT_LISTS = [
   { id: 'later', name: 'Ver más tarde' },
 ];
 
+// Temas de apariencia (Ajustes → Apariencia). Alternan los dos wallpapers.
+const THEME_IDS = ['habitacion', 'clasico', 'sakura', 'oceano'];
+const DEFAULT_THEME = 'habitacion';
+function normalizeTheme(t) {
+  return THEME_IDS.includes(t) ? t : DEFAULT_THEME;
+}
+
 const DEFAULT_PLAYER = {
   speed: 1,
   skipIntro: 85,
@@ -105,6 +112,7 @@ function defaultData() {
     settings: {
       activeSourceId: 'monoschinos',
       sources: DEFAULT_SOURCES,
+      theme: DEFAULT_THEME,
       player: { ...DEFAULT_PLAYER },
       checkUpdatesOnStart: true,
       appUpdates: { auto: true },
@@ -121,6 +129,7 @@ function mergeDefaults(data) {
   d.history = data?.history || {};
   d.favorites = data?.favorites || {};
   d.settings = { ...base.settings, ...(data?.settings || {}) };
+  d.settings.theme = normalizeTheme(data?.settings?.theme);
   d.settings.player = { ...DEFAULT_PLAYER, ...(data?.settings?.player || {}) };
   d.settings.appUpdates = { auto: true, ...((data?.settings || {}).appUpdates || {}) };
   d.settings.discord = { enabled: false, clientId: '1577593715021713450', ...(data?.settings?.discord || {}) };
@@ -437,6 +446,17 @@ function setCheckUpdatesOnStart(value) {
   return d.settings.checkUpdatesOnStart;
 }
 
+function getTheme() {
+  return normalizeTheme(ensure().settings.theme);
+}
+
+function setTheme(theme) {
+  const d = ensure();
+  d.settings.theme = normalizeTheme(theme);
+  save(d);
+  return d.settings.theme;
+}
+
 function getAppUpdatesAuto() {
   const d = ensure();
   if (!d.settings.appUpdates) d.settings.appUpdates = { auto: true };
@@ -586,6 +606,7 @@ function importData(raw, { merge = true } = {}) {
     d.lists[list.id] = { ...(incoming.lists[list.id] || {}), ...(d.lists[list.id] || {}) };
   }
   d.settings.player = { ...incoming.settings.player, ...d.settings.player };
+  if (incoming.settings && incoming.settings.theme) d.settings.theme = normalizeTheme(incoming.settings.theme);
   d.recentSearches = Array.from(new Set([
     ...(d.recentSearches || []),
     ...(incoming.recentSearches || []),
@@ -613,7 +634,7 @@ module.exports = {
   getFavorites, isFavorite, toggleFavorite, updateFavoriteMeta, clearFavoriteNews,
   getLists, getListItems, findListFor, toggleListItem, removeListItem,
   getSettings, getSources, getActiveSourceId, setActiveSourceId,
-  updatePlayerSettings, setCheckUpdatesOnStart,
+  updatePlayerSettings, setCheckUpdatesOnStart, getTheme, setTheme,
   getAppUpdatesAuto, setAppUpdatesAuto,
   getDiscordSettings, setDiscordSettings,
   getRecentSearches, addRecentSearch, clearRecentSearches,
