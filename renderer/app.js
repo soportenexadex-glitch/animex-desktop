@@ -1288,19 +1288,27 @@
     auto.textContent = 'Automático';
     sel.appendChild(auto);
 
+    // Todos los servidores del capítulo, sin filtrar (salvo en MonosChinos,
+    // donde solo valen streamwish/lulustream como en el resolvedor): el
+    // usuario elige y la app lo intenta primero, con respaldo automático.
+    // (Elegir a mano limpia los excluidos: reintento fresco.)
+    const src = activeSource();
+    const onlyHls = !src || src.type === 'monoschinos';
     const seen = new Set();
     for (const s of (state.player.servers || [])) {
-      const hay = `${s.name || ''} ${s.url || ''}`.toLowerCase();
-      if (!/streamwish|lulustream/.test(hay)) continue;
-      if (seen.has(s.name)) continue;
-      seen.add(s.name);
+      if (onlyHls) {
+        const hay = `${s.name || ''} ${s.url || ''}`.toLowerCase();
+        if (!/streamwish|lulustream/.test(hay)) continue;
+      }
+      const name = String(s.name || '').trim() || 'Servidor';
+      if (seen.has(name)) continue;
+      seen.add(name);
       const opt = document.createElement('option');
       opt.value = s.embedUrl || s.url;
-      opt.textContent = s.name || 'streamwish';
+      opt.textContent = name;
       sel.appendChild(opt);
     }
 
-    const src = activeSource();
     if (src && src.type === 'monoschinos') {
       const opt = document.createElement('option');
       opt.value = 'jkanime';

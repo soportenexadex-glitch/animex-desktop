@@ -15,7 +15,8 @@
 > al terminar sin autoplay (#nextEpCta); sección "Recomendados" bajo la saga
 > (por palabras del título con puntuación + relleno del catálogo, sin repetir);
 > reportes con minuto (positionSec) desde el reproductor; relleno de carátulas
-> en búsquedas sin imagen (una a una, visibles primero, con pausa ante fallos).
+> en búsquedas sin imagen (una a una, visibles primero, con pausa ante fallos);
+> selector con todos los servidores del capítulo (JKanime/AnimeFLV).
 
 ## Qué es
 App de escritorio (Electron) para ver anime en español. Stack: Electron +
