@@ -287,6 +287,15 @@
     return `${Math.max(0, Math.floor((sec || 0) / 60))} min`;
   }
 
+  // Errores del puente principal: quita el envoltorio técnico y deja avisos
+  // legibles y cortos (p. ej. el 429 con mensaje amable desde main).
+  function cleanErr(e) {
+    let m = String((e && e.message) || e || 'Error desconocido');
+    m = m.replace(/^Error invoking remote method '[^']*':\s*(Error:\s*)?/, '');
+    if (/429|Límite de peticiones/i.test(m)) return 'Límite de peticiones del servidor. Espera unos minutos.';
+    return m.slice(0, 160);
+  }
+
   function showView(name, opts = {}) {
     if (!opts.keepStack) {
       if (state.view !== name) state.previousView = state.view;
@@ -654,7 +663,7 @@
       }
     } catch (e) {
       console.error(e);
-      toast('Error al buscar: ' + (e.message || e), 'error');
+      toast('Error al buscar: ' + cleanErr(e), 'error');
       setStatus('');
       el.searchEmpty.classList.remove('hidden');
     } finally {
@@ -824,7 +833,7 @@
       setStatus('');
     } catch (e) {
       console.error(e);
-      toast('No se pudo cargar el anime: ' + (e.message || e), 'error');
+      toast('No se pudo cargar el anime: ' + cleanErr(e), 'error');
       setStatus('');
     }
   }

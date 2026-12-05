@@ -18,7 +18,8 @@
 > en búsquedas sin imagen (5 a la vez, visibles primero, con parada ante
 > fallos + reintento); respaldo de ficha
 > MonosChinos→JKanime + fallo rápido con hosts caídos en memoria y disco
-> ("bloqueada o caída" en vez de colgarse); vista del capítulo que cuadra sin
+> ("bloqueada o caída" en vez de colgarse); 429 con pausa de 3 min sin
+> reintento y avisos legibles (sin envoltorio técnico); vista del capítulo que cuadra sin
 > scroll en cualquier resolución (vídeo limitado por alto de ventana, lateral
 > con tope y sticky, altura de vista exacta);
 > selector con todos los servidores del capítulo (JKanime/AnimeFLV); la elección

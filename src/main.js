@@ -281,7 +281,20 @@ function noteSourceOk(source) {
 
 function noteSourceErr(source, e) {
   const base = sourceBaseUrl(source);
-  if (base && isNetErr(e)) { try { noteHost(base, false, isTimeoutErr(e)); } catch {} }
+  if (!base) return;
+  try {
+    const msg = String((e && e.message) || e);
+    // El 429 (límite de peticiones) también enfría el host 3 min.
+    if (isNetErr(e) || /HTTP 429/.test(msg)) noteHost(base, false, true);
+  } catch {}
+}
+
+function isRateLimited(e) {
+  try { return /HTTP 429/.test(String((e && e.message) || e)); } catch { return false; }
+}
+
+function rateLimitErr() {
+  return new Error('Límite de peticiones del servidor. Espera unos minutos e inténtalo de nuevo.');
 }
 
 function registerIpc() {
@@ -291,6 +304,7 @@ function registerIpc() {
     const runOnce = async (f) => {
       // Un fallo puntual de red no tumba la búsqueda: se reintenta una vez.
       // Si el host está marcado como caído, se falla rápido sin colgarse.
+      // Ante un 429 no se reintenta: se enfría y se avisa claro.
       let lastErr = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
@@ -301,6 +315,7 @@ function registerIpc() {
         } catch (e) {
           lastErr = e;
           noteSourceErr(source, e);
+          if (isRateLimited(e)) { lastErr = rateLimitErr(); break; }
           if (attempt === 0 && !isHostDead(sourceBaseUrl(source))) await new Promise(r => setTimeout(r, 800));
         }
       }
@@ -375,6 +390,7 @@ function registerIpc() {
       } catch (e) {
         lastErr = e;
         noteSourceErr(source, e);
+        if (isRateLimited(e)) { lastErr = rateLimitErr(); break; }
         if (attempt === 0 && !isHostDead(sourceBaseUrl(source))) await new Promise(r => setTimeout(r, 800));
       }
     }
