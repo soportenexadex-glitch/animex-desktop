@@ -109,7 +109,10 @@
         </div>
 
         <div id="filterBar" class="filter-bar">
-          <select id="genreSelect" class="filter-select"></select>
+          <div class="multi-select" id="genreMulti">
+            <button type="button" id="genreMultiBtn" class="filter-select multi-btn">Género: todos ▾</button>
+            <div id="genreMultiPanel" class="multi-panel hidden"></div>
+          </div>
           <select id="typeSelect" class="filter-select"></select>
           <select id="yearSelect" class="filter-select"></select>
           <select id="statusSelect" class="filter-select"></select>
@@ -139,8 +142,12 @@
         </div>
         <div id="searchPager" class="pager hidden">
           <button id="prevPageBtn" class="btn btn-ghost">Anterior</button>
-          <span id="pageInfo" class="muted"></span>
+          <span id="pageNums" class="page-nums"></span>
           <button id="nextPageBtn" class="btn btn-ghost">Siguiente</button>
+          <span class="page-jump">
+            <input id="pageJumpInput" class="filter-select page-jump-input" type="number" min="1" max="999" placeholder="Pág." title="Ir a la página…" />
+            <button id="pageJumpBtn" class="btn btn-ghost tiny">Ir</button>
+          </span>
         </div>
       </section>
 
@@ -301,6 +308,16 @@
             </div>
             <p class="muted small">Clic: reproducir · Clic derecho: marcar visto/no visto</p>
             <div id="episodesList" class="episodes-grid"></div>
+            <div id="relatedSection" class="hidden">
+              <div id="relatedSagaBlock" class="hidden">
+                <h2 class="related-title">De la misma saga</h2>
+                <div id="relatedSaga" class="grid-cards related-row"></div>
+              </div>
+              <div id="relatedGenreBlock" class="hidden">
+                <h2 id="relatedGenreTitle" class="related-title">Relacionados</h2>
+                <div id="relatedGenre" class="grid-cards related-row"></div>
+              </div>
+            </div>
           </div>
         </div>
       </section>

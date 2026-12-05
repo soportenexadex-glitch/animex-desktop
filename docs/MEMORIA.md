@@ -1,11 +1,15 @@
 # AnimeX Desktop — Memoria del proyecto
 
 > Este archivo existe para retomar el trabajo sin contexto previo. Leer primero.
-> Última actualización: 2026-12-04. Versión publicada: v0.4.5.
+> Última actualización: 2026-12-05. Versión publicada: v0.4.5.
 > Fondo de app: `assets/app-bg.png` (wallpaper habitación anime) + `assets/login-bg.jpg`.
 > 4 temas en Ajustes → Apariencia (`body[data-theme]`): Habitación (nuevo+naranja),
 > Clásico (anterior+naranja), Sakura (nuevo+rosa), Océano (anterior+azul).
 > `settings.theme` con `settings:set-theme` (desktop+móvil), se sincroniza en la nube.
+> Mejoras Jona (carátulas con hover: ▶/⏰/✓ + sinopsis abreviada + marcado 1..N;
+> multi-género con mezcla en main/shim; paginación numérica + salto; atrás/adelante
+> ratón con pila de vistas; barra flotante en fullscreen; carátulas en compartir;
+> relacionados por saga y por género del filtro activo).
 
 ## Qué es
 App de escritorio (Electron) para ver anime en español. Stack: Electron +

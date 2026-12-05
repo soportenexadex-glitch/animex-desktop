@@ -212,21 +212,56 @@ function getActiveProvider(sourceId) {
   return { provider: getProviderForSource(source), source };
 }
 
+// El filtro de género puede venir como string (un género) o como array
+// (varios géneros desde el selector múltiple). Siempre se devuelve array.
+function normalizeGenreFilter(genre) {
+  const arr = Array.isArray(genre) ? genre : (genre ? [genre] : []);
+  return arr.map(g => String(g || '').trim()).filter(g => g && g !== 'todos' && g !== 'all');
+}
+
 function registerIpc() {
   ipcMain.handle('search', async (_e, { query, page, sourceId, filters }) => {
     const { provider, source } = getActiveProvider(sourceId);
-    // Un fallo puntual de red no tumba la búsqueda: se reintenta una vez.
-    let lastErr = null;
-    for (let attempt = 0; attempt < 2; attempt++) {
+    const genres = normalizeGenreFilter(filters && filters.genre);
+    const runOnce = async (f) => {
+      // Un fallo puntual de red no tumba la búsqueda: se reintenta una vez.
+      let lastErr = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await provider.search(query || '', page || 1, f || {});
+          return { ...res, sourceId: source.id, sourceName: source.name };
+        } catch (e) {
+          lastErr = e;
+          if (attempt === 0) await new Promise(r => setTimeout(r, 800));
+        }
+      }
+      throw lastErr;
+    };
+    if (genres.length <= 1) {
+      return runOnce({ ...(filters || {}), genre: genres[0] || '' });
+    }
+    // Varios géneros: una búsqueda por género y se mezclan sin duplicados
+    // (página N de cada género). Los proveedores no se tocan.
+    const seen = new Set();
+    const merged = [];
+    let hasNext = false;
+    let firstErr = null;
+    for (const g of genres) {
       try {
-        const res = await provider.search(query || '', page || 1, filters || {});
-        return { ...res, sourceId: source.id, sourceName: source.name };
+        const r = await runOnce({ ...(filters || {}), genre: g });
+        for (const it of (r.results || [])) {
+          const k = it.url || it.href || it.title;
+          if (!k || seen.has(k)) continue;
+          seen.add(k);
+          merged.push(it);
+        }
+        hasNext = hasNext || !!r.hasNext;
       } catch (e) {
-        lastErr = e;
-        if (attempt === 0) await new Promise(r => setTimeout(r, 800));
+        if (!firstErr) firstErr = e;
       }
     }
-    throw lastErr;
+    if (!merged.length && firstErr) throw firstErr;
+    return { results: merged, page: page || 1, hasNext, query: query || '', sourceId: source.id, sourceName: source.name };
   });
 
   ipcMain.handle('get-anime-details', async (_e, { url, title, href, sourceId }) => {

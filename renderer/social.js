@@ -331,8 +331,8 @@
       const card = document.createElement('div');
       card.className = 'anime-card';
       card.innerHTML =
-        (a.image ? `<img src="${esc(a.image)}" alt="" loading="lazy" />` : '<div class="anime-card-ph">◎</div>') +
-        `<div class="anime-card-title">${esc(a.title || 'Sin título')}</div>`;
+        (a.image ? `<img class="anime-card-poster" src="${esc(a.image)}" alt="" loading="lazy" />` : '<div class="anime-card-ph">◎</div>') +
+        `<div class="anime-card-body"><div class="anime-card-title">${esc(a.title || 'Sin título')}</div></div>`;
       card.addEventListener('click', () => {
         try {
           if (window.AnimeXNav && window.AnimeXNav.openAnime) {
@@ -415,7 +415,7 @@
         for (const f of favs.slice(0, 100)) {
           const lab = document.createElement('label');
           lab.className = 'pick-item';
-          lab.innerHTML = `<input type="checkbox" value="${esc(f.url)}" /> <span>${esc(f.title || 'Sin título')}</span>`;
+          lab.innerHTML = `${f.image ? `<img class="pick-thumb" src="${esc(f.image)}" alt="" loading="lazy" />` : '<div class="pick-thumb"></div>'}<input type="checkbox" value="${esc(f.url)}" /> <span>${esc(f.title || 'Sin título')}</span>`;
           lab.dataset.title = f.title || '';
           lab.dataset.image = f.image || '';
           lab.dataset.source = f.sourceId || '';

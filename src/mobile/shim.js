@@ -167,8 +167,32 @@ function pickEmbedServer(servers, excluded, preferServer) {
 const api = {
   search: async (query, page = 1, sourceId, filters) => {
     const { provider, source } = getActiveProvider(sourceId);
-    const res = await provider.search(query || '', page || 1, filters || {});
-    return { ...res, sourceId: source.id, sourceName: source.name };
+    const f = filters || {};
+    const genres = Array.isArray(f.genre) ? f.genre.map(g => String(g || '').trim()).filter(Boolean) : (f.genre ? [String(f.genre)] : []);
+    if (genres.length <= 1) {
+      const res = await provider.search(query || '', page || 1, { ...f, genre: genres[0] || '' });
+      return { ...res, sourceId: source.id, sourceName: source.name };
+    }
+    const seen = new Set();
+    const merged = [];
+    let hasNext = false;
+    let firstErr = null;
+    for (const g of genres) {
+      try {
+        const r = await provider.search(query || '', page || 1, { ...f, genre: g });
+        for (const it of (r.results || [])) {
+          const k = it.url || it.href || it.title;
+          if (!k || seen.has(k)) continue;
+          seen.add(k);
+          merged.push(it);
+        }
+        hasNext = hasNext || !!r.hasNext;
+      } catch (e) {
+        if (!firstErr) firstErr = e;
+      }
+    }
+    if (!merged.length && firstErr) throw firstErr;
+    return { results: merged, page: page || 1, hasNext, query: query || '', sourceId: source.id, sourceName: source.name };
   },
 
   getAnimeDetails: async (payload) => {

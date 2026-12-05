@@ -23,6 +23,8 @@
   const state = {
     view: 'home',
     previousView: 'home',
+    viewStack: ['home'],
+    viewIndex: 0,
     search: { query: '', page: 1, hasNext: false, results: [], filters: {} },
     detail: null,
     detailHistory: null,
@@ -55,7 +57,9 @@
     profileChipName: $('#profileChipName'),
     sourceSelect: $('#sourceSelect'),
     filterBar: $('#filterBar'),
-    genreSelect: $('#genreSelect'),
+    genreMulti: $('#genreMulti'),
+    genreMultiBtn: $('#genreMultiBtn'),
+    genreMultiPanel: $('#genreMultiPanel'),
     typeSelect: $('#typeSelect'),
     yearSelect: $('#yearSelect'),
     statusSelect: $('#statusSelect'),
@@ -69,7 +73,9 @@
     searchPager: $('#searchPager'),
     prevPageBtn: $('#prevPageBtn'),
     nextPageBtn: $('#nextPageBtn'),
-    pageInfo: $('#pageInfo'),
+    pageNums: $('#pageNums'),
+    pageJumpInput: $('#pageJumpInput'),
+    pageJumpBtn: $('#pageJumpBtn'),
     listsChips: $('#listsChips'),
     listsGrid: $('#listsGrid'),
     listsEmpty: $('#listsEmpty'),
@@ -112,6 +118,12 @@
     detailLists: $('#detailLists'),
     episodesCount: $('#episodesCount'),
     episodesList: $('#episodesList'),
+    relatedSection: $('#relatedSection'),
+    relatedSagaBlock: $('#relatedSagaBlock'),
+    relatedSaga: $('#relatedSaga'),
+    relatedGenreBlock: $('#relatedGenreBlock'),
+    relatedGenreTitle: $('#relatedGenreTitle'),
+    relatedGenre: $('#relatedGenre'),
     favoriteBtn: $('#favoriteBtn'),
     nextUnwatchedBtn: $('#nextUnwatchedBtn'),
     video: $('#videoPlayer'),
@@ -259,8 +271,17 @@
     return `${Math.max(0, Math.floor((sec || 0) / 60))} min`;
   }
 
-  function showView(name) {
-    if (state.view !== name) state.previousView = state.view;
+  function showView(name, opts = {}) {
+    if (!opts.keepStack) {
+      if (state.view !== name) state.previousView = state.view;
+      // Pila de navegación para el botón atrás/adelante del ratón.
+      if (name !== state.viewStack[state.viewIndex]) {
+        state.viewStack = state.viewStack.slice(0, state.viewIndex + 1);
+        state.viewStack.push(name);
+        if (state.viewStack.length > 30) state.viewStack.shift();
+        state.viewIndex = state.viewStack.length - 1;
+      }
+    }
     if (state.view === 'player' && name !== 'player') minimizePlayer();
     state.view = name;
     $$('.view').forEach(v => v.classList.remove('active'));
@@ -277,6 +298,32 @@
       try { if (window.AnimeXSocial && window.AnimeXSocial.onView) window.AnimeXSocial.onView(name); } catch {}
     }
   }
+
+  function stackGoTo(index) {
+    if (index < 0 || index >= state.viewStack.length || index === state.viewIndex) return;
+    let name = state.viewStack[index];
+    // Salir del reproductor con el botón del ratón equivale a "volver".
+    if (state.view === 'player') {
+      persistProgress(true).catch(() => {});
+      stopPlayer();
+      if (!state.detail && name === 'detail') name = 'home';
+    }
+    state.viewIndex = index;
+    state.previousView = state.viewStack[Math.max(0, index - 1)] || 'home';
+    showView(name, { keepStack: true });
+  }
+
+  // Botones laterales del ratón: atrás (3) y adelante (4), como en el navegador.
+  // No interfiere con el clic derecho (botón 2), que sigue marcando episodios.
+  document.addEventListener('mousedown', (e) => {
+    if (e.button === 3) {
+      e.preventDefault();
+      stackGoTo(state.viewIndex - 1);
+    } else if (e.button === 4) {
+      e.preventDefault();
+      stackGoTo(state.viewIndex + 1);
+    }
+  });
 
   el.miniPlayer.addEventListener('click', (e) => {
     if (e.target.closest('#miniClose')) return;
@@ -332,7 +379,7 @@
   function syncFilterAvailability() {
     const src = activeSource();
     const supported = !src || src.type === 'monoschinos';
-    [el.genreSelect, el.typeSelect, el.yearSelect, el.statusSelect, el.orderSelect].forEach(sel => {
+    [el.genreMultiBtn, el.typeSelect, el.yearSelect, el.statusSelect, el.orderSelect].forEach(sel => {
       sel.disabled = !supported;
     });
     el.exploreBtn.disabled = !supported;
@@ -466,8 +513,37 @@
     if (placeholder) sel.title = placeholder;
   }
 
+  // Géneros múltiples: casillas dentro de un desplegable.
+  function selectedGenres() {
+    if (!el.genreMultiPanel) return [];
+    return Array.from(el.genreMultiPanel.querySelectorAll('input[type="checkbox"]:checked')).map(c => c.value);
+  }
+
+  function paintGenreBtn() {
+    const sel = selectedGenres();
+    if (!sel.length) { el.genreMultiBtn.textContent = 'Género: todos ▾'; return; }
+    if (sel.length === 1) {
+      const g = GENRES.find(x => x[0] === sel[0]);
+      el.genreMultiBtn.textContent = `Género: ${g ? g[1] : sel[0]} ▾`;
+      return;
+    }
+    el.genreMultiBtn.textContent = `Género: ${sel.length} ▾`;
+  }
+
   function initFilters() {
-    fillSelect(el.genreSelect, GENRES);
+    el.genreMultiPanel.innerHTML = '';
+    for (const [value, label] of GENRES) {
+      if (!value) continue;
+      const lab = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = value;
+      cb.addEventListener('change', paintGenreBtn);
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode(label));
+      el.genreMultiPanel.appendChild(lab);
+    }
+    paintGenreBtn();
     fillSelect(el.typeSelect, TYPES);
     // En MonosChinos el tipo es Anime por defecto.
     el.typeSelect.value = 'anime';
@@ -480,7 +556,7 @@
 
   function readFilters() {
     return {
-      genre: el.genreSelect.value,
+      genre: selectedGenres(),
       type: el.typeSelect.value,
       year: el.yearSelect.value,
       status: el.statusSelect.value,
@@ -489,7 +565,7 @@
   }
 
   function filtersAreActive(f) {
-    return !!(f.genre || f.type || f.year || f.status);
+    return !!((f.genre && f.genre.length) || f.type || f.year || f.status);
   }
 
   async function loadRecentSearches() {
@@ -573,20 +649,57 @@
   function renderSearchResults() {
     const results = state.search.results;
     el.searchResults.innerHTML = '';
+    // El paginador se mantiene visible al fallar una página (para poder volver),
+    // no solo cuando hay resultados.
+    const showPager = state.search.page > 1 || state.search.hasNext;
+    el.searchPager.classList.toggle('hidden', !showPager);
+    if (showPager) {
+      el.prevPageBtn.disabled = state.search.page <= 1;
+      el.nextPageBtn.disabled = !state.search.hasNext;
+      renderPageNums();
+    }
     if (!results.length) {
       el.searchEmpty.classList.remove('hidden');
-      el.searchPager.classList.add('hidden');
       return;
     }
     el.searchEmpty.classList.add('hidden');
     for (const item of results) {
       el.searchResults.appendChild(makeAnimeCard(item));
     }
-    const showPager = state.search.page > 1 || state.search.hasNext;
-    el.searchPager.classList.toggle('hidden', !showPager);
-    el.prevPageBtn.disabled = state.search.page <= 1;
-    el.nextPageBtn.disabled = !state.search.hasNext;
-    el.pageInfo.textContent = `Página ${state.search.page}`;
+  }
+
+  // Paginación numérica: primera, anterior, actual y siguiente (si la hay),
+  // más salto directo a cualquier página.
+  function renderPageNums() {
+    const box = el.pageNums;
+    box.innerHTML = '';
+    const page = Math.max(1, Number(state.search.page) || 1);
+    const nums = new Set([1, page - 1, page]);
+    if (state.search.hasNext) nums.add(page + 1);
+    const list = Array.from(nums).filter(n => n >= 1).sort((a, b) => a - b);
+    let prev = 0;
+    for (const n of list) {
+      if (n - prev > 1) {
+        const dots = document.createElement('span');
+        dots.className = 'page-ellipsis';
+        dots.textContent = '…';
+        box.appendChild(dots);
+      }
+      const b = document.createElement('button');
+      b.className = 'page-num' + (n === page ? ' current' : '');
+      b.textContent = String(n);
+      b.disabled = n === page;
+      if (n !== page) b.addEventListener('click', () => doSearch(n));
+      box.appendChild(b);
+      prev = n;
+    }
+  }
+
+  function jumpToPage() {
+    const n = Math.max(1, Math.min(999, Number(el.pageJumpInput.value) || 0));
+    if (!n) return;
+    el.pageJumpInput.value = '';
+    doSearch(n);
   }
 
   el.searchBtn.addEventListener('click', () => { showView('home'); doSearch(1); });
@@ -601,8 +714,23 @@
     el.searchPager.classList.add('hidden');
     setStatus('');
   });
+
+  // Desplegable de géneros múltiples: abre/cierra y se cierra al pulsar fuera.
+  el.genreMultiBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    el.genreMultiPanel.classList.toggle('hidden');
+  });
+  el.genreMultiPanel.addEventListener('click', (e) => e.stopPropagation());
+  document.addEventListener('click', () => {
+    if (el.genreMultiPanel) el.genreMultiPanel.classList.add('hidden');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && el.genreMultiPanel) el.genreMultiPanel.classList.add('hidden');
+  });
   el.prevPageBtn.addEventListener('click', () => doSearch(Math.max(1, state.search.page - 1)));
   el.nextPageBtn.addEventListener('click', () => doSearch(state.search.page + 1));
+  el.pageJumpBtn.addEventListener('click', jumpToPage);
+  el.pageJumpInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') jumpToPage(); });
 
   // ---------------- Continue watching ----------------
   async function loadContinueWatching() {
@@ -659,6 +787,11 @@
     el.favoriteBtn.textContent = '☆ Favorito';
     el.detailLists.innerHTML = '';
     el.nextUnwatchedBtn.classList.add('hidden');
+    el.relatedSection.classList.add('hidden');
+    el.relatedSagaBlock.classList.add('hidden');
+    el.relatedGenreBlock.classList.add('hidden');
+    el.relatedSaga.innerHTML = '';
+    el.relatedGenre.innerHTML = '';
 
     try {
       const detail = await window.api.getAnimeDetails({
@@ -707,6 +840,75 @@
 
     await renderDetailLists(detail);
     renderEpisodes(detail);
+    renderRelated(detail);
+  }
+
+  function sagaKeywords(title) {
+    const stop = new Set(['de', 'la', 'el', 'los', 'las', 'del', 'the', 'of', 'and', 'a', 'y', 'en', 'no',
+      'una', 'uno', 'un', 'vs', 'temporada', 'temporadas', 'season', 'seasons', 'movie', 'movies',
+      'pelicula', 'película', 'peliculas', 'ova', 'ova', 'ona', 'especial', 'special', 'parte', 'part',
+      'final', 'latino', 'latina', 'castellano', 'castellana', 'español', 'española', 'espanol', 'audio',
+      'japones', 'japonés', 'sub', 'subtitulada', 'subtitulado', 'hd', 'ii', 'iii', 'iv', '2nd', '3rd',
+      'remake', 'live', 'action']);
+    return String(title || '').toLowerCase()
+      .replace(/[[(].*?[\])]/g, ' ')
+      .replace(/[^a-z0-9áéíóúñü ]/gi, ' ')
+      .split(/\s+/)
+      .map(w => w.trim())
+      .filter(w => w.length >= 3 && !stop.has(w) && !/^\d+$/.test(w))
+      .slice(0, 3);
+  }
+
+  // 12-13. Relacionados: misma saga (por nombre) y mismo género
+  // (según el filtro de género activo que llevó a este anime).
+  async function renderRelated(detail) {
+    el.relatedSection.classList.add('hidden');
+    el.relatedSagaBlock.classList.add('hidden');
+    el.relatedGenreBlock.classList.add('hidden');
+    el.relatedSaga.innerHTML = '';
+    el.relatedGenre.innerHTML = '';
+    const sourceId = detail.sourceId || state.settings.activeSourceId;
+    const normUrl = (u) => String(u || '').replace(/\/+$/, '');
+    const selfUrl = normUrl(detail.url || '');
+    // 13. Misma saga o nombre: búsqueda por palabras clave del título.
+    try {
+      const kws = sagaKeywords(detail.title);
+      let rel = [];
+      if (kws.length) {
+        const tries = [kws.slice(0, 3).join(' ')];
+        if (kws.length > 1) tries.push(kws[0]);
+        for (const q of tries) {
+          const r = await window.api.search(q, 1, sourceId, {});
+          rel = (r.results || []).filter(x => normUrl(x.url || x.href || '') && normUrl(x.url || x.href) !== selfUrl);
+          if (rel.length >= 2) break;
+        }
+      }
+      if (rel.length) {
+        el.relatedSagaBlock.classList.remove('hidden');
+        el.relatedSection.classList.remove('hidden');
+        for (const it of rel.slice(0, 12)) {
+          el.relatedSaga.appendChild(makeAnimeCard({ ...it, sourceId: it.sourceId || sourceId }, { meta: 'Relacionado' }));
+        }
+      }
+    } catch {}
+    // 12. Mismo género: solo en fuentes con filtros (MonosChinos).
+    try {
+      const src = (state.settings.sources || []).find(s => s.id === sourceId);
+      if (src && src.type !== 'monoschinos') return;
+      const gf = state.search.filters && state.search.filters.genre;
+      const arr = (Array.isArray(gf) ? gf : (gf ? [gf] : [])).map(g => String(g)).filter(Boolean);
+      if (!arr.length) return;
+      const names = arr.map(v => { const g = GENRES.find(x => x[0] === v); return g ? g[1] : v; });
+      const r = await window.api.search('', 1, sourceId, { genre: arr, type: '', year: '', status: '', order: '' });
+      const rel = (r.results || []).filter(x => normUrl(x.url || x.href || '') && normUrl(x.url || x.href) !== selfUrl).slice(0, 8);
+      if (!rel.length) return;
+      el.relatedGenreTitle.textContent = `Más de ${names.join(' + ')}`;
+      el.relatedGenreBlock.classList.remove('hidden');
+      el.relatedSection.classList.remove('hidden');
+      for (const it of rel) {
+        el.relatedGenre.appendChild(makeAnimeCard({ ...it, sourceId: it.sourceId || sourceId }, { meta: 'Mismo género' }));
+      }
+    } catch {}
   }
 
   async function renderDetailLists(detail) {
@@ -2117,11 +2319,146 @@
     } catch {}
   }
 
+  // Sinopsis y conteo de episodios por tarjeta (caché para no repetir peticiones).
+  const detailCache = new Map();
+  async function getCardDetail(item) {
+    const url = item.url || item.href || '';
+    if (url && detailCache.has(url)) return detailCache.get(url);
+    if (!url) return item;
+    try {
+      const d = await window.api.getAnimeDetails({
+        url, title: item.title || '', href: url,
+        sourceId: item.sourceId || state.settings.activeSourceId,
+      });
+      const merged = {
+        ...item,
+        synopsis: d.synopsis || '',
+        episodeCount: Number(d.episodeCount) || Number(item.episodeCount) || 0,
+      };
+      if (detailCache.size > 200) detailCache.clear();
+      detailCache.set(url, merged);
+      return merged;
+    } catch {
+      return item;
+    }
+  }
+
+  function shortText(s, max = 220) {
+    const t = String(s || '').replace(/\s+/g, ' ').trim();
+    if (t.length <= max) return t;
+    return t.slice(0, max).replace(/\s+\S*$/, '').trim() + '…';
+  }
+
+  async function paintLaterBtn(item, btn) {
+    const animeUrl = item.url || item.href || '';
+    if (!animeUrl) return;
+    try {
+      const mine = await window.api.listsFor(animeUrl);
+      const inLater = Array.isArray(mine) && mine.includes('later');
+      btn.classList.toggle('active-later', inLater);
+      btn.title = inLater ? 'Quitar de Ver más tarde' : 'Añadir a Ver más tarde';
+    } catch {}
+  }
+
+  async function toggleLater(item, btn) {
+    const animeUrl = item.url || item.href || '';
+    if (!animeUrl) return;
+    try {
+      const lists = await window.api.getLists();
+      const target = (lists || []).find(l => l.id === 'later') || (lists || [])[0];
+      if (!target) { toast('No hay listas disponibles', 'error'); return; }
+      const res = await window.api.toggleListItem({
+        listId: target.id,
+        animeUrl,
+        title: item.title || '',
+        image: item.image || '',
+        sourceId: item.sourceId || state.settings.activeSourceId,
+      });
+      btn.classList.toggle('active-later', !!res.added);
+      btn.title = res.added ? 'Quitar de Ver más tarde' : 'Añadir a Ver más tarde';
+      toast(res.added ? `Añadido a ${target.name}` : `Quitado de ${target.name}`);
+    } catch {
+      toast('No se pudo actualizar la lista', 'error');
+    }
+  }
+
+  async function openWatchedPanel(item, panel) {
+    const hint = panel.querySelector('.card-eps-hint');
+    const input = panel.querySelector('input');
+    hint.textContent = 'Cargando episodios…';
+    try {
+      const [detail, hist] = await Promise.all([
+        getCardDetail(item),
+        (async () => { try { return await window.api.getHistoryItem(item.url || item.href || ''); } catch { return null; } })(),
+      ]);
+      const count = Number(detail.episodeCount) || 0;
+      const eps = (hist && hist.episodes) || {};
+      const done = Object.values(eps).filter(e => e && e.completed).length;
+      const next = (() => {
+        if (!count) return 1;
+        for (let i = 1; i <= count; i++) if (!eps[i]?.completed) return i;
+        return count;
+      })();
+      if (!count) {
+        hint.textContent = 'No se detectó el número de episodios.';
+        input.disabled = true;
+      } else {
+        hint.textContent = `Vistos ${done} de ${count} · sigue en el ${Math.min(next, count)}`;
+        input.disabled = false;
+        input.max = String(count);
+        input.value = String(Math.min(next, count));
+      }
+    } catch {
+      hint.textContent = 'No se pudieron cargar los episodios.';
+    }
+  }
+
+  async function markWatchedRange(item, panel, upTo) {
+    const n = Math.max(1, Math.min(2000, Number(upTo) || 0));
+    if (!n) { toast('Indica hasta qué episodio marcar', 'error'); return; }
+    const animeUrl = item.url || item.href || '';
+    if (!animeUrl) return;
+    try {
+      panel.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      for (let i = 1; i <= n; i++) {
+        await window.api.markEpisode({
+          animeUrl,
+          title: item.title || '',
+          image: item.image || '',
+          episode: i,
+          sourceId: item.sourceId || state.settings.activeSourceId,
+          completed: true,
+        });
+      }
+      toast(`Episodios 1–${n} marcados como vistos`);
+      await openWatchedPanel(item, panel);
+    } catch {
+      toast('No se pudieron marcar los episodios', 'error');
+    } finally {
+      panel.querySelectorAll('button').forEach(b => { b.disabled = false; });
+    }
+  }
+
   function makeAnimeCard(item, opts = {}) {
     const card = document.createElement('div');
     card.className = 'anime-card';
+    card.setAttribute('tabindex', '0');
     card.innerHTML = `
       <img class="anime-card-poster" src="${escapeAttr(item.image || '')}" alt="" loading="lazy" />
+      <div class="card-hover">
+        <button class="card-act" data-act="play" title="Ver anime">▶</button>
+        <button class="card-act" data-act="later" title="Añadir a Ver más tarde">⏰</button>
+        <button class="card-act" data-act="watched" title="Marcar episodios como vistos">✓</button>
+      </div>
+      <div class="card-tip"><div class="card-tip-text"></div></div>
+      <div class="card-eps hidden">
+        <div class="card-eps-hint"></div>
+        <div class="card-eps-row">
+          <input type="number" min="1" value="1" title="Hasta el episodio…" />
+          <button class="btn" data-eps="mark">Marcar 1–N</button>
+          <button class="btn btn-ghost" data-eps="all">Todos</button>
+        </div>
+      </div>
       <div class="anime-card-body">
         <div class="anime-card-title">${escapeHtml(item.title || 'Anime')}</div>
         <div class="anime-card-meta"><span class="pill">${escapeHtml(opts.meta || 'Anime')}</span></div>
@@ -2159,6 +2496,64 @@
       }
     });
     card.appendChild(favBtn);
+
+    // Acciones rápidas: no propagan al clic de la tarjeta.
+    const hover = card.querySelector('.card-hover');
+    const tip = card.querySelector('.card-tip');
+    const tipText = card.querySelector('.card-tip-text');
+    const epsPanel = card.querySelector('.card-eps');
+    const laterBtn = card.querySelector('[data-act="later"]');
+    hover.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const btn = e.target.closest('[data-act]');
+      if (!btn) return;
+      const act = btn.dataset.act;
+      if (act === 'play') openAnime(item);
+      else if (act === 'later') toggleLater(item, btn);
+      else if (act === 'watched') {
+        const willShow = epsPanel.classList.contains('hidden');
+        epsPanel.classList.toggle('hidden');
+        if (willShow) openWatchedPanel(item, epsPanel);
+      }
+    });
+    epsPanel.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const btn = e.target.closest('[data-eps]');
+      if (!btn) return;
+      const input = epsPanel.querySelector('input');
+      if (btn.dataset.eps === 'mark') {
+        markWatchedRange(item, epsPanel, input.value);
+      } else if (btn.dataset.eps === 'all') {
+        const d = await getCardDetail(item);
+        const count = Number(d.episodeCount) || 0;
+        if (!count) { toast('No se detectó el número de episodios', 'error'); return; }
+        markWatchedRange(item, epsPanel, count);
+      }
+    });
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') openAnime(item);
+    });
+
+    // Sinopsis al pasar el ratón (con retardo y caché; abreviada).
+    let tipTimer = null;
+    card.addEventListener('mouseenter', () => {
+      paintLaterBtn(item, laterBtn);
+      clearTimeout(tipTimer);
+      tipTimer = setTimeout(async () => {
+        try {
+          const d = await getCardDetail(item);
+          const txt = shortText(d.synopsis, 220);
+          if (!txt) return;
+          tipText.textContent = txt;
+          tip.classList.add('has-text');
+        } catch {}
+      }, 350);
+    });
+    card.addEventListener('mouseleave', () => {
+      clearTimeout(tipTimer);
+      tip.classList.remove('has-text');
+      epsPanel.classList.add('hidden');
+    });
     card.addEventListener('click', () => openAnime(item));
     return card;
   }
