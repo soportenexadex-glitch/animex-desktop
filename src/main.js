@@ -219,6 +219,33 @@ function normalizeGenreFilter(genre) {
   return arr.map(g => String(g || '').trim()).filter(g => g && g !== 'todos' && g !== 'all');
 }
 
+// Estado de un enlace de Mega vía su API pública: 'alive' | 'dead' | 'unknown'.
+// (Un iframe de Mega caído no emite error detectable, así que se valida antes
+// de ponerlo; ante duda de red se permite: mejor intentar que bloquear.)
+async function megaLinkState(embedUrl) {
+  try {
+    const m = String(embedUrl || '').match(/mega\.nz\/(?:embed\/|file\/)([^#?\/]+)/i);
+    const handle = m && m[1];
+    if (!handle) return 'unknown';
+    const id = Math.floor(Math.random() * 1e9);
+    const res = await fetch('https://g.api.mega.co.nz/cs?id=' + id, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify([{ a: 'g', g: 1, p: handle }]),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) return 'unknown';
+    const j = await res.json();
+    if (Array.isArray(j)) {
+      if (j.some(x => x && typeof x === 'object')) return 'alive';
+      if (j.length && j.every(x => typeof x === 'number')) return 'dead';
+    }
+    return 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
 // Fallo de red real (caída, bloqueo, DNS): distingue de un 404 o un error
 // de la propia página, para no marcar muerto un host que responde.
 function isNetErr(e) {
@@ -360,6 +387,7 @@ function registerIpc() {
     const { provider, source } = getActiveProvider(sourceId);
     const done = (payload) => ({ ...payload, sourceId: source.id, sourceName: source.name });
     const excluded = Array.isArray(exclude) ? exclude.filter(Boolean) : [];
+    const excludeUrl = (u) => { if (u && !excluded.includes(u)) excluded.push(u); };
 
     const jkFallback = async () => {
       if (source.type !== 'monoschinos' || !title) return null;
@@ -408,7 +436,12 @@ function registerIpc() {
       if (chosen && /mega/i.test(`${chosen.name || ''} ${chosen.url || ''}`)
         && !excluded.includes(chosen.embedUrl || chosen.url)) {
         const megaUrl = chosen.embedUrl || chosen.url;
-        return done({ ...res, url: megaUrl, type: 'iframe', source: chosen.name || 'Mega', serverUrl: megaUrl });
+        // Si ese Mega está caído, no se devuelve un iframe muerto: se excluye
+        // y se sigue con la resolución normal (otro servidor o directo).
+        if (await megaLinkState(megaUrl) !== 'dead') {
+          return done({ ...res, url: megaUrl, type: 'iframe', source: chosen.name || 'Mega', serverUrl: megaUrl });
+        }
+        excludeUrl(megaUrl);
       }
     }
     const chosenIsDirect = !!(explicit && res.url && res.type !== 'iframe' && res.type !== 'none'
@@ -446,13 +479,17 @@ function registerIpc() {
         return done({ ...res, url: hls.url, type: 'hls', source: used?.name || 'embed', serverUrl: usedUrl });
       }
 
-      // Mega como último recurso: su embed reproduce en iframe.
+      // Mega como último recurso: su embed reproduce en iframe, pero solo si
+      // el enlace sigue vivo (un iframe caído no avisa y dejaría negro).
       const mega = (res.servers || []).find(s =>
         /mega/i.test(`${s.name} ${s.url}`) && !excluded.includes(s.embedUrl || s.url)
       );
       if (mega) {
         const megaUrl = mega.embedUrl || mega.url;
-        return done({ ...res, url: megaUrl, type: 'iframe', source: mega.name || 'Mega', serverUrl: megaUrl });
+        if (await megaLinkState(megaUrl) !== 'dead') {
+          return done({ ...res, url: megaUrl, type: 'iframe', source: mega.name || 'Mega', serverUrl: megaUrl });
+        }
+        excludeUrl(megaUrl);
       }
 
       // 2) Respaldo: mismo episodio en JKanime (solo para MonosChinos).
