@@ -71,6 +71,7 @@ contextBridge.exposeInMainWorld('api', {
   updatePlayerSettings: (patch) => ipcRenderer.invoke('player:update-settings', patch),
   setCheckUpdatesOnStart: (value) => ipcRenderer.invoke('settings:check-updates-on-start', { value }),
   setTheme: (theme) => ipcRenderer.invoke('settings:set-theme', { theme }),
+  setChangelogSeen: (version) => ipcRenderer.invoke('settings:set-changelog-seen', { version }),
   getAppUpdatesAuto: () => ipcRenderer.invoke('settings:get-app-updates-auto'),
   setAppUpdatesAuto: (value) => ipcRenderer.invoke('settings:set-app-updates-auto', { value }),
 

@@ -665,6 +665,12 @@ video::cue {
 }
 #partyMembers { margin-top: 6px; }
 
+/* ---------- Novedades (changelog) ---------- */
+.changelog-card { width: min(520px, 94vw); max-height: min(80vh, 640px); }
+.changelog-body { overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding-right: 4px; }
+.changelog-title { font-weight: 800; font-size: 1rem; letter-spacing: -0.01em; margin-bottom: 6px; }
+.changelog-items { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 0.9rem; line-height: 1.45; }
+
 /* ===== Mejoras de usabilidad (acciones rápidas, paginación, filtros, relacionados) ===== */
 
 /* 10. Selector múltiple de género */

@@ -113,6 +113,7 @@ function defaultData() {
       activeSourceId: 'monoschinos',
       sources: DEFAULT_SOURCES,
       theme: DEFAULT_THEME,
+      changelogSeen: '',
       player: { ...DEFAULT_PLAYER },
       checkUpdatesOnStart: true,
       appUpdates: { auto: true },
@@ -130,6 +131,7 @@ function mergeDefaults(data) {
   d.favorites = data?.favorites || {};
   d.settings = { ...base.settings, ...(data?.settings || {}) };
   d.settings.theme = normalizeTheme(data?.settings?.theme);
+  if (typeof data?.settings?.changelogSeen !== 'string') d.settings.changelogSeen = '';
   d.settings.player = { ...DEFAULT_PLAYER, ...(data?.settings?.player || {}) };
   d.settings.appUpdates = { auto: true, ...((data?.settings || {}).appUpdates || {}) };
   d.settings.discord = { enabled: false, clientId: '1577593715021713450', ...(data?.settings?.discord || {}) };
@@ -457,6 +459,17 @@ function setTheme(theme) {
   return d.settings.theme;
 }
 
+function getChangelogSeen() {
+  return String(ensure().settings.changelogSeen || '');
+}
+
+function setChangelogSeen(version) {
+  const d = ensure();
+  d.settings.changelogSeen = String(version || '');
+  save(d);
+  return d.settings.changelogSeen;
+}
+
 function getAppUpdatesAuto() {
   const d = ensure();
   if (!d.settings.appUpdates) d.settings.appUpdates = { auto: true };
@@ -635,6 +648,7 @@ module.exports = {
   getLists, getListItems, findListFor, toggleListItem, removeListItem,
   getSettings, getSources, getActiveSourceId, setActiveSourceId,
   updatePlayerSettings, setCheckUpdatesOnStart, getTheme, setTheme,
+  getChangelogSeen, setChangelogSeen,
   getAppUpdatesAuto, setAppUpdatesAuto,
   getDiscordSettings, setDiscordSettings,
   getRecentSearches, addRecentSearch, clearRecentSearches,

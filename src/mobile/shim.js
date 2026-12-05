@@ -406,6 +406,7 @@ const api = {
   updatePlayerSettings: async (patch) => store.updatePlayerSettings(patch || {}),
   setCheckUpdatesOnStart: async ({ value }) => ({ value: store.setCheckUpdatesOnStart(value) }),
   setTheme: async ({ theme }) => ({ theme: store.setTheme(theme) }),
+  setChangelogSeen: async ({ version }) => ({ version: store.setChangelogSeen(version) }),
   authSwitchUid: async ({ uid } = {}) => store.setActiveFile(uid),
   replaceSources: async (sources) => store.replaceSharedSources(sources || []),
 

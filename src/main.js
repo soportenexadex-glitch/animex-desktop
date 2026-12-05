@@ -554,6 +554,10 @@ function registerIpc() {
     theme: store.setTheme(theme),
   }));
 
+  ipcMain.handle('settings:set-changelog-seen', async (_e, { version }) => ({
+    version: store.setChangelogSeen(version),
+  }));
+
   // Actualizaciones de la app (GitHub Releases). En desarrollo no aplica.
   ipcMain.handle('app:get-version', async () => updater.getAppVersion());
   ipcMain.handle('app:get-update-status', async () => updater.getStatus());

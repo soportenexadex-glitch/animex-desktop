@@ -620,6 +620,7 @@
             <button id="appCheckBtn" class="btn btn-ghost">Comprobar ahora</button>
             <button id="appDownloadBtn" class="btn btn-primary hidden">Descargar actualización</button>
             <button id="appInstallBtn" class="btn btn-primary hidden">Reiniciar e instalar</button>
+            <button id="changelogViewBtn" class="btn btn-ghost">Ver novedades</button>
           </div>
           <label class="source-toggle"><input id="appAutoCheck" type="checkbox" checked /> Avisarme al abrir la app si hay versión nueva</label>
         </div>
@@ -678,6 +679,18 @@
     </div>
   </div>
 
+  <div id="changelogModal" class="modal-backdrop hidden">
+    <div class="modal-card changelog-card">
+      <div class="modal-head">
+        <h2>Novedades de AnimeX</h2>
+      </div>
+      <div id="changelogBody" class="changelog-body"></div>
+      <div class="settings-actions">
+        <button id="changelogAcceptBtn" class="btn btn-primary">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 
   <button id="updateBadge" class="update-badge hidden" title="Hay una actualización disponible"></button>
@@ -692,5 +705,6 @@
   <script src="./social.js"></script>
   <script src="./party.js"></script>
   <script src="./updates.js"></script>
+  <script src="./changelog.js"></script>
 </body>
 </html>
