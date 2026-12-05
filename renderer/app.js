@@ -2265,6 +2265,7 @@
     const watchedLabel = el.watchedBtn.querySelector('.quick-label');
     if (watchedLabel) watchedLabel.textContent = 'Visto';
     const onlyNum = el.playerEpFilter && el.playerEpFilter.value !== '' ? Number(el.playerEpFilter.value) : 0;
+    const poster = anime.image || '';
     for (let i = 1; i <= max; i++) {
       if (onlyNum && i !== onlyNum) continue;
       const btn = document.createElement('button');
@@ -2272,7 +2273,7 @@
       const done = episodes[i]?.completed;
       const ep = episodes[i] || {};
       const pct = ep.duration > 0 ? Math.min(100, Math.floor(((ep.progress || 0) / ep.duration) * 100)) : 0;
-      btn.innerHTML = `<span class="ep-num">${i}</span><span class="ep-row-main"><span class="ep-row-title">Episodio ${i}${done ? ' ✓' : ''}</span>${pct > 0 && !done ? `<span class="ep-row-bar"><span class="ep-row-fill" style="width:${pct}%"></span></span>` : ''}</span>${(ep.progress > 0 && !done) ? `<span class="ep-progress">${fmtTime(ep.progress)}</span>` : ''}`;
+      btn.innerHTML = `${poster ? `<img class="ep-thumb" src="${escapeAttr(poster)}" alt="" loading="lazy" />` : `<span class="ep-num">${i}</span>`}<span class="ep-row-main"><span class="ep-row-title">Episodio ${i}${done ? ' ✓' : ''}</span>${pct > 0 && !done ? `<span class="ep-row-bar"><span class="ep-row-fill" style="width:${pct}%"></span></span>` : ''}</span>${(ep.progress > 0 && !done) ? `<span class="ep-progress">${fmtTime(ep.progress)}</span>` : ''}`;
       btn.title = 'Clic: reproducir · Clic derecho: marcar visto/no visto';
       btn.addEventListener('click', () => { if (i !== state.player.episode) playEpisode(anime, i); });
       if (window.AnimeXReports) {

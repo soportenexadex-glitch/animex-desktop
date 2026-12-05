@@ -353,6 +353,7 @@ img { display: block; max-width: 100%; }
 .ep-row-title { font-weight: 650; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ep-row-bar { height: 4px; border-radius: 99px; background: rgba(255,255,255,0.1); margin-top: 5px; overflow: hidden; }
 .ep-row-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+.ep-thumb { width: 72px; aspect-ratio: 16/10; object-fit: cover; border-radius: 8px; background: #0d1522; flex: none; }
 
 /* ---------- Ficha bajo el reproductor (info del anime) ---------- */
 .player-info-card {
