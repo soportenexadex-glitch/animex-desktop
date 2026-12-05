@@ -67,10 +67,12 @@ service cloud.firestore {
     }
     match /shares/{userId}/lists/{listId} {
       allow read: if request.auth != null
-        && (request.auth.uid == userId || request.auth.uid == resource.data.fromUid);
+        && (request.auth.uid == userId || request.auth.uid == resource.data.fromUid
+          || (resource.data.memberUids is list && request.auth.uid in resource.data.memberUids));
       allow create: if request.auth != null
         && request.resource.data.fromUid == request.auth.uid;
-      allow update: if request.auth != null && request.auth.uid == userId;
+      allow update: if request.auth != null && (request.auth.uid == userId
+        || (resource.data.memberUids is list && request.auth.uid in resource.data.memberUids));
       allow delete: if request.auth != null
         && (request.auth.uid == userId || request.auth.uid == resource.data.fromUid);
     }
