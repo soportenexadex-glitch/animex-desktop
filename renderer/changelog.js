@@ -7,8 +7,17 @@
   // De más nueva a más antigua.
   const ENTRIES = [
     {
+      version: '0.4.8',
+      title: 'Respeto al límite del servidor',
+      items: [
+        'Si JKanime limita las peticiones (error 429), la app enfría ese servidor 3 minutos y avisa claro en vez de colgarse o insistir.',
+        'Los errores de red salen legibles y cortos, sin tecnicismos.',
+        'Las carátulas se piden de una en una para no forzar el límite.',
+      ],
+    },
+    {
       version: '0.4.7',
-      title: 'Próxima versión (ya incluida en esta beta)',
+      title: 'Servidores, listas en vivo y vista del capítulo',
       items: [
         'Servidores: el selector lista TODOS los del capítulo (Mega, Streamwish, VOE, Filemoon…) y tu elección manda; Mega abre directo en iframe.',
         'Reproductor: botón "Siguiente capítulo" al terminar sin autoplay; sinopsis y avisos sin solaparse; barra flotante que no deja hueco en pantalla completa.',
