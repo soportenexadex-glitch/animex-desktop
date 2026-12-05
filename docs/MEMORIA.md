@@ -1,7 +1,7 @@
 # AnimeX Desktop — Memoria del proyecto
 
 > Este archivo existe para retomar el trabajo sin contexto previo. Leer primero.
-> Última actualización: 2026-12-05. Versión publicada: v0.4.6.
+> Última actualización: 2026-12-05. Versión publicada: v0.4.7.
 > Fondo de app: `assets/app-bg.png` (wallpaper habitación anime) + `assets/login-bg.jpg`.
 > 4 temas en Ajustes → Apariencia (`body[data-theme]`): Habitación (nuevo+naranja),
 > Clásico (anterior+naranja), Sakura (nuevo+rosa), Océano (anterior+azul).
