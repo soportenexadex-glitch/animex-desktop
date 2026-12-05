@@ -1120,6 +1120,8 @@
     if (!opts.failover) {
       state.player.failovers = 0;
       state.player.excludedUrls = [];
+      state.player.retriedPreferred = false;
+      state.player.preferredServer = (opts.preferServer && opts.preferServer !== 'auto') ? opts.preferServer : null;
     }
     if (miniAnchor) updateMiniTitle();
     state.player.resumeProgress = Number(opts.startAt) || 0;
@@ -1180,10 +1182,13 @@
         el.video.load();
         el.video.classList.add('hidden');
         el.ocrBtn.disabled = true;
+        const card = el.video.closest('.player-card');
+        if (card) card.classList.add('is-embed');
         el.embedFrame.classList.remove('hidden');
         el.embedFrame.src = stream.url;
-        el.embedFrame.onload = () => setPlayerOverlay(false);
-        setTimeout(() => setPlayerOverlay(false), 4000);
+        const frameDone = () => { setPlayerOverlay(false); setPlayerState('playing'); };
+        el.embedFrame.onload = frameDone;
+        setTimeout(() => { setPlayerOverlay(false); setPlayerState('playing'); }, 4000);
         setStatus('');
         el.playerNotice.innerHTML = `Fuente: ${escapeHtml(srcLabel)} · embed · <a href="#" id="openExternalStream" style="color:#ff946f">Abrir en navegador</a>`;
         const link = document.getElementById('openExternalStream');
@@ -1199,6 +1204,8 @@
         el.embedFrame.removeAttribute('src');
         el.embedFrame.classList.add('hidden');
         el.video.classList.remove('hidden');
+        const card = el.video.closest('.player-card');
+        if (card) card.classList.remove('is-embed');
         el.ocrBtn.disabled = false;
         await loadStream(stream.url, stream.type);
         setStatus('');
@@ -1236,18 +1243,46 @@
   }
 
   // Cambia al siguiente servidor disponible sin intervención del usuario.
+  // Si el usuario eligió servidor a mano, primero se reintenta ESE una vez
+  // (los fallos suelen ser transitorios); solo después se pasa a otro.
+  function preferredName() {
+    const p = state.player.preferredServer;
+    if (!p) return '';
+    const s = (state.player.servers || []).find(x => (x.embedUrl || x.url) === p || x.name === p);
+    return (s && s.name) || '';
+  }
+
   async function tryFailover() {
     const a = state.player.anime;
     if (!a || !state.player.episode || state.player.failoverPending) return;
     if ((state.player.failovers || 0) >= 2) return;
+    const preferred = state.player.preferredServer;
+    const v = el.video;
+    const pos = Math.floor(v.currentTime || 0);
+    const keepView = state.view !== 'player' && !el.miniPlayer.classList.contains('hidden');
+    if (preferred && !state.player.retriedPreferred) {
+      state.player.retriedPreferred = true;
+      state.player.failoverPending = true;
+      try {
+        const nm = preferredName();
+        toast(`${nm || 'El servidor'} ha fallado. Reintentando…`);
+        await playEpisode(a, state.player.episode, {
+          preferServer: preferred,
+          startAt: pos > 5 ? pos : undefined,
+          keepView: keepView ? { keepView: true } : {},
+          failover: true,
+        });
+      } catch {} finally {
+        state.player.failoverPending = false;
+      }
+      return;
+    }
     state.player.failoverPending = true;
     try {
       state.player.failovers = (state.player.failovers || 0) + 1;
       const cur = state.player.stream || {};
       const excl = new Set([...(state.player.excludedUrls || []), cur.url, cur.embedUrl, cur.serverUrl].filter(Boolean));
       state.player.excludedUrls = [...excl];
-      const v = el.video;
-      const pos = Math.floor(v.currentTime || 0);
       toast('El servidor ha fallado. Probando con otro…');
       await playEpisode(a, state.player.episode, {
         preferServer: 'auto',
@@ -1354,6 +1389,8 @@
     el.video.load();
     el.embedFrame.removeAttribute('src');
     el.embedFrame.classList.add('hidden');
+    const pcard = el.video.closest('.player-card');
+    if (pcard) pcard.classList.remove('is-embed');
     el.video.classList.remove('hidden');
     el.downloadStatus.classList.add('hidden');
     removeSubtitles();
@@ -1365,8 +1402,8 @@
     state.player.noticeBase = null;
     el.skipCtaBtn.classList.add('hidden');
     el.nextEpCta.classList.add('hidden');
-    el.playPauseBtn.textContent = '▶';
-    el.muteBtn.textContent = '🔊';
+    setPlayIcon(false);
+    setMuteIcon(false);
     el.playerTime.textContent = '0:00 / 0:00';
     el.playerSeekFill.style.width = '0%';
     el.playerSeekBuffered.style.width = '0%';
@@ -1496,16 +1533,30 @@
     if (state === 'playing') {
       badge.textContent = 'Reproduciendo';
       badge.classList.add('state-playing');
-      el.playPauseBtn.textContent = '⏸';
+      setPlayIcon(true);
     } else if (state === 'paused') {
       badge.textContent = 'En pausa';
       badge.classList.add('state-paused');
-      el.playPauseBtn.textContent = '▶';
+      setPlayIcon(false);
     } else {
       badge.textContent = 'Cargando';
       badge.classList.add('state-loading');
-      el.playPauseBtn.textContent = '▶';
+      setPlayIcon(false);
     }
+  }
+
+  // Iconos finos del reproductor (estilo Mega, dibujados aquí, sin copiar nada).
+  const PLAYER_ICONS = {
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><rect x="7" y="5" width="3.4" height="14" rx="1.2" fill="currentColor"/><rect x="13.6" y="5" width="3.4" height="14" rx="1.2" fill="currentColor"/></svg>',
+    volume: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.5 9.5a3.8 3.8 0 0 1 0 5M18 7a7.4 7.4 0 0 1 0 10"/></svg>',
+    muted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>',
+  };
+  function setPlayIcon(playing) {
+    try { el.playPauseBtn.innerHTML = playing ? PLAYER_ICONS.pause : PLAYER_ICONS.play; } catch {}
+  }
+  function setMuteIcon(muted) {
+    try { el.muteBtn.innerHTML = muted ? PLAYER_ICONS.muted : PLAYER_ICONS.volume; } catch {}
   }
 
   function fmtClock(sec) {
@@ -1550,7 +1601,7 @@
 
   function syncVolumeUI() {
     const v = el.video;
-    el.muteBtn.textContent = (v.muted || v.volume === 0) ? '🔇' : '🔊';
+    setMuteIcon(v.muted || v.volume === 0);
     if (document.activeElement !== el.volumeSlider) {
       el.volumeSlider.value = String(Math.round((v.muted ? 0 : v.volume) * 100));
     }
@@ -2271,7 +2322,7 @@
     else if (k === 'ArrowUp') { v.volume = Math.min(1, v.volume + 0.05); handled(); }
     else if (k === 'ArrowDown') { v.volume = Math.max(0, v.volume - 0.05); handled(); }
     else if (k === 'f' || k === 'F') { if (document.fullscreenElement) { document.exitFullscreen(); } else { const card = el.video.closest('.player-card') || el.video.parentElement; card.requestFullscreen().catch(() => {}); } handled(); }
-    else if (k === 'm' || k === 'M') { v.muted = !v.muted; el.muteBtn.textContent = v.muted ? '🔇' : '🔊'; handled(); }
+    else if (k === 'm' || k === 'M') { v.muted = !v.muted; setMuteIcon(v.muted); handled(); }
     else if (k === 'n' || k === 'N') { el.nextEpBtn.click(); handled(); }
     else if (k === 'p' || k === 'P') { el.prevEpBtn.click(); handled(); }
     else if (k === 'i' || k === 'I') { el.skipIntroBtn.click(); handled(); }
