@@ -13,7 +13,9 @@
 > Fixes: hover calmado (800 ms, 1 petición en vuelo, pausa 60 s al fallar) + reintento
 > en get-anime-details; iconos SVG en acciones rápidas; botón "Siguiente capítulo"
 > al terminar sin autoplay (#nextEpCta); sección "Recomendados" bajo la saga
-> (por palabras del título con puntuación + relleno del catálogo, sin repetir).
+> (por palabras del título con puntuación + relleno del catálogo, sin repetir);
+> reportes con minuto (positionSec) desde el reproductor; relleno de carátulas
+> en búsquedas sin imagen (una a una, visibles primero, con pausa ante fallos).
 
 ## Qué es
 App de escritorio (Electron) para ver anime en español. Stack: Electron +

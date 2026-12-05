@@ -28,6 +28,11 @@
     }
   }
 
+  function fmtMin(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
   function ctx() {
     try {
       const c = window.AnimeXCloud;
@@ -53,6 +58,9 @@
       toast('No se pudo identificar el episodio', true);
       return;
     }
+    // Minuto en el que estaba al reportar (reproductor); null si no aplica.
+    const pos = Number(info.position);
+    const hasPos = Number.isFinite(pos) && pos > 0;
     try {
       const dup = await c.db.collection('reports')
         .where('createdBy', '==', c.user.uid)
@@ -67,7 +75,8 @@
         return;
       }
     } catch {}
-    const label = `${info.title || 'Este anime'} · Episodio ${episode}`;
+    const label = `${info.title || 'Este anime'} · Episodio ${episode}` +
+      (hasPos ? ` · min ${fmtMin(pos)}` : '');
     try {
       if (!window.confirm(`¿Reportar como caído?\n${label}`)) return;
     } catch {
@@ -79,6 +88,7 @@
         title: String(info.title || ''),
         image: String(info.image || ''),
         episode,
+        positionSec: hasPos ? Math.floor(pos) : null,
         sourceId: String(info.sourceId || ''),
         server: String(info.server || ''),
         streamUrl: String(info.streamUrl || '').slice(0, 300),
@@ -128,7 +138,7 @@
     div.className = 'report-card';
     div.innerHTML =
       `<div class="report-main">` +
-      `<div class="report-title">${esc(rep.title || 'Sin título')} · Ep ${esc(rep.episode)}</div>` +
+      `<div class="report-title">${esc(rep.title || 'Sin título')} · Ep ${esc(rep.episode)}${rep.positionSec ? ' · min ' + esc(fmtMin(rep.positionSec)) : ''}</div>` +
       `<div class="muted small">Fuente: ${esc(rep.sourceId || '—')}${rep.server ? ' · ' + esc(rep.server) : ''}</div>` +
       `<div class="muted small">Reportado por ${esc(rep.createdByEmail || '—')} · ${esc(fmtDate(rep.createdAt))}</div>` +
       `</div>` +

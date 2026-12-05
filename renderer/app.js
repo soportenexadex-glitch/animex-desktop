@@ -669,6 +669,7 @@
     for (const item of results) {
       el.searchResults.appendChild(makeAnimeCard(item));
     }
+    fillMissingCovers();
   }
 
   // Paginación numérica: primera, anterior, actual y siguiente (si la hay),
@@ -923,24 +924,29 @@
         }
       }
     } catch {}
-    // Recomendados: otros animes parecidos. Primero por palabras sueltas del
-    // título (puntúa por coincidencias y ordena), luego relleno con el
-    // catálogo del mismo tipo si se conoce. Sin repetir ficha ni saga.
+    // Recomendados: OTROS animes, nunca de la misma saga. Se excluye todo lo
+    // que comparta la "firma" de la saga (todas las keywords a la vez).
     try {
-      const scored = new Map();
       const kws = sagaKeywords(detail.title);
-      for (const w of kws) {
-        try {
-          const r = await window.api.search(w, 1, sourceId, {});
-          for (const it of (r.results || [])) {
-            const k = normUrl(it.url || it.href);
-            if (!k || shown.has(k) || scored.has(k)) continue;
-            const t = String(it.title || '').toLowerCase();
-            let s = 0;
-            for (const kw of kws) if (t.includes(kw)) s++;
-            if (s > 0) scored.set(k, { it, s });
-          }
-        } catch {}
+      const isSagaFamily = (title) => {
+        const t = String(title || '').toLowerCase();
+        return kws.length > 0 && kws.every(kw => t.includes(kw));
+      };
+      const scored = new Map();
+      if (kws.length > 1) {
+        for (const w of kws) {
+          try {
+            const r = await window.api.search(w, 1, sourceId, {});
+            for (const it of (r.results || [])) {
+              const k = normUrl(it.url || it.href);
+              if (!k || shown.has(k) || scored.has(k) || isSagaFamily(it.title)) continue;
+              const t = String(it.title || '').toLowerCase();
+              let s = 0;
+              for (const kw of kws) if (t.includes(kw)) s++;
+              if (s > 0) scored.set(k, { it, s });
+            }
+          } catch {}
+        }
       }
       const rel = [...scored.values()].sort((a, b) => b.s - a.s).map(x => x.it);
       if (rel.length < 12) {
@@ -954,7 +960,7 @@
           const r = await window.api.search('', 1, sourceId, { genre: '', type: typeValue, year: '', status: '', order: 'desc' });
           for (const it of (r.results || [])) {
             const k = normUrl(it.url || it.href);
-            if (!k || shown.has(k) || scored.has(k)) continue;
+            if (!k || shown.has(k) || scored.has(k) || isSagaFamily(it.title)) continue;
             scored.set(k, { it, s: 0 });
             rel.push(it);
             if (rel.length >= 12) break;
@@ -2153,6 +2159,7 @@
       title: a.title,
       image: a.image,
       episode: state.player.episode,
+      position: Math.floor(el.video.currentTime || 0),
       sourceId: a.sourceId || state.detail?.sourceId,
       server: stream.source || stream.sourceName || '',
       streamUrl: stream.serverUrl || stream.url || '',
@@ -2188,6 +2195,7 @@
             title: anime.title,
             image: anime.image,
             episode: i,
+            position: (i === state.player.episode && !el.video.paused) ? Math.floor(el.video.currentTime || 0) : null,
             sourceId: anime.sourceId,
           });
         });
@@ -2404,6 +2412,62 @@
   const detailCache = new Map();
   const detailFailUntil = new Map();
   let detailFetchInFlight = false;
+
+  // Rellena carátulas que falten (p. ej. búsqueda vacía en JKanime): de una en
+  // una, visibles primero, con pausa entre peticiones y parada al tercer fallo
+  // seguido (servidor saturado), para no saturar ni auto-bloquearse.
+  let coverChain = Promise.resolve();
+  let coverRunning = false;
+  function fillMissingCovers() {
+    const cards = Array.from(el.searchResults.querySelectorAll('.anime-card[data-needs-cover]'));
+    if (!cards.length || coverRunning) return;
+    coverRunning = true;
+    const vis = [];
+    const rest = [];
+    for (const c of cards) {
+      try {
+        (c.getBoundingClientRect().top < window.innerHeight + 200 ? vis : rest).push(c);
+      } catch { rest.push(c); }
+    }
+    const queue = vis.concat(rest);
+    // catch previo: un rechazo anterior no debe bloquear los siguientes.
+    coverChain = coverChain.catch(() => {}).then(async () => {
+      let fails = 0;
+      try {
+        for (const card of queue) {
+          if (!card.isConnected) continue;
+          const item = card._animeItem;
+          if (!item) continue;
+          const url = item.url || item.href || '';
+          if (!url || Date.now() < (detailFailUntil.get(url) || 0)) continue;
+          await new Promise(r => setTimeout(r, 250));
+          let d = null;
+          try { d = await getCardDetail(item); } catch { d = null; }
+          if (d && d.image) {
+            fails = 0;
+            try {
+              const img = card.querySelector('img.anime-card-poster');
+              if (img) { img.src = d.image; img.style.visibility = 'visible'; }
+              card._animeItem = { ...item, image: d.image };
+              card.removeAttribute('data-needs-cover');
+            } catch {}
+          } else {
+            detailFailUntil.set(url, Date.now() + 60000);
+            if (++fails >= 3) break;
+          }
+        }
+      } finally {
+        coverRunning = false;
+      }
+      // Si no se rellenó nada y quedan pendientes, reintenta en 60 s (p. ej.
+      // tras un bloqueo momentáneo del servidor). Inofensivo si se navegó fuera.
+      try {
+        if (document.querySelector('.anime-card[data-needs-cover]')) {
+          setTimeout(() => { if (!coverRunning) fillMissingCovers(); }, 60000);
+        }
+      } catch {}
+    });
+  }
   async function getCardDetail(item) {
     const url = item.url || item.href || '';
     if (url && detailCache.has(url)) return detailCache.get(url);
@@ -2415,6 +2479,7 @@
       });
       const merged = {
         ...item,
+        image: d.image || item.image || '',
         synopsis: d.synopsis || '',
         episodeCount: Number(d.episodeCount) || Number(item.episodeCount) || 0,
       };
@@ -2579,6 +2644,10 @@
       }
     });
     card.appendChild(favBtn);
+    if (!item.image) {
+      card.dataset.needsCover = '1';
+      card._animeItem = item;
+    }
 
     // Acciones rápidas: no propagan al clic de la tarjeta.
     const hover = card.querySelector('.card-hover');
