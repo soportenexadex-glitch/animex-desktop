@@ -12,7 +12,7 @@ const updater = require('./updater');
 const discord = require('./discord');
 const aniskip = require('./aniskip');
 const ocr = require('./ocr');
-const { isValidHls } = require('./hlsvalidate');
+const { isValidHls, isHostDead, noteHost, isTimeoutErr } = require('./hlsvalidate');
 const { getProviderForSource } = require('./providers');
 
 let mainWindow;
@@ -219,20 +219,62 @@ function normalizeGenreFilter(genre) {
   return arr.map(g => String(g || '').trim()).filter(g => g && g !== 'todos' && g !== 'all');
 }
 
+// Fallo de red real (caída, bloqueo, DNS): distingue de un 404 o un error
+// de la propia página, para no marcar muerto un host que responde.
+function isNetErr(e) {
+  if (!e) return false;
+  if (isTimeoutErr(e)) return true;
+  let s = '';
+  try { s = String((e && e.message) || e); } catch {}
+  try {
+    const c = e && e.cause;
+    if (c) s += ' ' + String((c && (c.message || c.code)) || '');
+    if (e && e.code) s += ' ' + String(e.code);
+  } catch {}
+  return /fetch failed|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT|UND_ERR_SOCKET/i.test(s);
+}
+
+function sourceBaseUrl(source) {
+  try { return String((source && source.baseUrl) || '').trim(); } catch { return ''; }
+}
+
+// Lanza si el host está marcado como caído (falla rápido en vez de colgar
+// 20 s por intento). Registra éxitos y caídas de red reales.
+function checkSourceUp(source) {
+  const base = sourceBaseUrl(source);
+  if (base && isHostDead(base)) {
+    throw new Error('Fuente no disponible ahora mismo (bloqueada o caída). Prueba con otra fuente.');
+  }
+}
+
+function noteSourceOk(source) {
+  const base = sourceBaseUrl(source);
+  if (base) { try { noteHost(base, true, false); } catch {} }
+}
+
+function noteSourceErr(source, e) {
+  const base = sourceBaseUrl(source);
+  if (base && isNetErr(e)) { try { noteHost(base, false, isTimeoutErr(e)); } catch {} }
+}
+
 function registerIpc() {
   ipcMain.handle('search', async (_e, { query, page, sourceId, filters }) => {
     const { provider, source } = getActiveProvider(sourceId);
     const genres = normalizeGenreFilter(filters && filters.genre);
     const runOnce = async (f) => {
       // Un fallo puntual de red no tumba la búsqueda: se reintenta una vez.
+      // Si el host está marcado como caído, se falla rápido sin colgarse.
       let lastErr = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
+          checkSourceUp(source);
           const res = await provider.search(query || '', page || 1, f || {});
+          noteSourceOk(source);
           return { ...res, sourceId: source.id, sourceName: source.name };
         } catch (e) {
           lastErr = e;
-          if (attempt === 0) await new Promise(r => setTimeout(r, 800));
+          noteSourceErr(source, e);
+          if (attempt === 0 && !isHostDead(sourceBaseUrl(source))) await new Promise(r => setTimeout(r, 800));
         }
       }
       throw lastErr;
@@ -266,17 +308,51 @@ function registerIpc() {
 
   ipcMain.handle('get-anime-details', async (_e, { url, title, href, sourceId }) => {
     const { provider, source } = getActiveProvider(sourceId);
+    // Respaldo de ficha: si MonosChinos falla (bloqueado), se intenta el
+    // mismo anime en JKanime igual que ya se hace con los streams.
+    const jkDetailFallback = async () => {
+      if (source.type !== 'monoschinos') return null;
+      const jkSource = store.getSettings().sources.find(s => s.type === 'jkanime' && s.enabled);
+      if (!jkSource) return null;
+      const clean = String(title || '')
+        .replace(/\.{3,}\s*$/g, '')
+        .replace(/\s*[\(\[]?\b(audio\s+)?(latino|castellano|cast|espa[nñ]ol|sub\s*espa[nñ]ol)\b[\)\]]?\s*$/i, '')
+        .trim();
+      for (const t of [...new Set([clean, String(title || '').trim()].filter(Boolean))]) {
+        try {
+          if (isHostDead(sourceBaseUrl(jkSource))) return null;
+          const jkProvider = getProviderForSource(jkSource);
+          const jkDetail = await jkProvider.getAnimeDetails(t);
+          if (jkDetail && jkDetail.url) {
+            noteSourceOk(jkSource);
+            return {
+              ...jkDetail,
+              sourceId: jkSource.id,
+              sourceName: `${jkSource.name} (respaldo)`,
+              fallbackFrom: source.name,
+            };
+          }
+        } catch (e) { noteSourceErr(jkSource, e); }
+      }
+      return null;
+    };
     // Un fallo puntual de red no tumba la ficha: se reintenta una vez.
+    // Si el host está marcado como caído, se falla rápido sin colgarse.
     let lastErr = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
+        checkSourceUp(source);
         const res = await provider.getAnimeDetails(url || href || title, href || url);
+        noteSourceOk(source);
         return { ...res, sourceId: source.id, sourceName: source.name };
       } catch (e) {
         lastErr = e;
-        if (attempt === 0) await new Promise(r => setTimeout(r, 800));
+        noteSourceErr(source, e);
+        if (attempt === 0 && !isHostDead(sourceBaseUrl(source))) await new Promise(r => setTimeout(r, 800));
       }
     }
+    const jk = await jkDetailFallback();
+    if (jk) return jk;
     throw lastErr;
   });
 

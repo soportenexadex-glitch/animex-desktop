@@ -15,7 +15,10 @@
 > al terminar sin autoplay (#nextEpCta); sección "Recomendados" bajo la saga
 > (por palabras del título con puntuación + relleno del catálogo, sin repetir);
 > reportes con minuto (positionSec) desde el reproductor; relleno de carátulas
-> en búsquedas sin imagen (una a una, visibles primero, con pausa ante fallos);
+> en búsquedas sin imagen (una a una, visibles primero, con pausa ante fallos +
+> corrección: la caché guardaba sin imagen); respaldo de ficha
+> MonosChinos→JKanime + fallo rápido con hosts caídos en memoria y disco
+> ("bloqueada o caída" en vez de colgarse);
 > selector con todos los servidores del capítulo (JKanime/AnimeFLV); la elección
 > explícita manda (Mega directo en iframe, resto con prioridad + directo de
 > respaldo); chip de perfil con caché al arrancar y sin "…" fantasma; CTA de
