@@ -124,6 +124,8 @@
     relatedGenreBlock: $('#relatedGenreBlock'),
     relatedGenreTitle: $('#relatedGenreTitle'),
     relatedGenre: $('#relatedGenre'),
+    relatedRecoBlock: $('#relatedRecoBlock'),
+    relatedReco: $('#relatedReco'),
     favoriteBtn: $('#favoriteBtn'),
     nextUnwatchedBtn: $('#nextUnwatchedBtn'),
     video: $('#videoPlayer'),
@@ -791,8 +793,10 @@
     el.relatedSection.classList.add('hidden');
     el.relatedSagaBlock.classList.add('hidden');
     el.relatedGenreBlock.classList.add('hidden');
+    el.relatedRecoBlock.classList.add('hidden');
     el.relatedSaga.innerHTML = '';
     el.relatedGenre.innerHTML = '';
+    el.relatedReco.innerHTML = '';
 
     try {
       const detail = await window.api.getAnimeDetails({
@@ -860,17 +864,21 @@
       .slice(0, 3);
   }
 
-  // 12-13. Relacionados: misma saga (por nombre) y mismo género
-  // (según el filtro de género activo que llevó a este anime).
+  // 12-13 + Recomendados: misma saga (por nombre), mismo género
+  // (según el filtro de género activo) y otros animes parecidos del catálogo.
   async function renderRelated(detail) {
     el.relatedSection.classList.add('hidden');
     el.relatedSagaBlock.classList.add('hidden');
     el.relatedGenreBlock.classList.add('hidden');
+    el.relatedRecoBlock.classList.add('hidden');
     el.relatedSaga.innerHTML = '';
     el.relatedGenre.innerHTML = '';
+    el.relatedReco.innerHTML = '';
     const sourceId = detail.sourceId || state.settings.activeSourceId;
     const normUrl = (u) => String(u || '').replace(/\/+$/, '');
     const selfUrl = normUrl(detail.url || '');
+    const shown = new Set([selfUrl]);
+    const cardMeta = (it, meta) => makeAnimeCard({ ...it, sourceId: it.sourceId || sourceId }, { meta });
     // 13. Misma saga o nombre: búsqueda por palabras clave del título.
     try {
       const kws = sagaKeywords(detail.title);
@@ -880,7 +888,7 @@
         if (kws.length > 1) tries.push(kws[0]);
         for (const q of tries) {
           const r = await window.api.search(q, 1, sourceId, {});
-          rel = (r.results || []).filter(x => normUrl(x.url || x.href || '') && normUrl(x.url || x.href) !== selfUrl);
+          rel = (r.results || []).filter(x => normUrl(x.url || x.href || '') && !shown.has(normUrl(x.url || x.href)));
           if (rel.length >= 2) break;
         }
       }
@@ -888,26 +896,77 @@
         el.relatedSagaBlock.classList.remove('hidden');
         el.relatedSection.classList.remove('hidden');
         for (const it of rel.slice(0, 12)) {
-          el.relatedSaga.appendChild(makeAnimeCard({ ...it, sourceId: it.sourceId || sourceId }, { meta: 'Relacionado' }));
+          shown.add(normUrl(it.url || it.href));
+          el.relatedSaga.appendChild(cardMeta(it, 'Relacionado'));
         }
       }
     } catch {}
     // 12. Mismo género: solo en fuentes con filtros (MonosChinos).
     try {
       const src = (state.settings.sources || []).find(s => s.id === sourceId);
-      if (src && src.type !== 'monoschinos') return;
-      const gf = state.search.filters && state.search.filters.genre;
-      const arr = (Array.isArray(gf) ? gf : (gf ? [gf] : [])).map(g => String(g)).filter(Boolean);
-      if (!arr.length) return;
-      const names = arr.map(v => { const g = GENRES.find(x => x[0] === v); return g ? g[1] : v; });
-      const r = await window.api.search('', 1, sourceId, { genre: arr, type: '', year: '', status: '', order: '' });
-      const rel = (r.results || []).filter(x => normUrl(x.url || x.href || '') && normUrl(x.url || x.href) !== selfUrl).slice(0, 8);
-      if (!rel.length) return;
-      el.relatedGenreTitle.textContent = `Más de ${names.join(' + ')}`;
-      el.relatedGenreBlock.classList.remove('hidden');
+      if (!src || src.type === 'monoschinos') {
+        const gf = state.search.filters && state.search.filters.genre;
+        const arr = (Array.isArray(gf) ? gf : (gf ? [gf] : [])).map(g => String(g)).filter(Boolean);
+        if (arr.length) {
+          const names = arr.map(v => { const g = GENRES.find(x => x[0] === v); return g ? g[1] : v; });
+          const r = await window.api.search('', 1, sourceId, { genre: arr, type: '', year: '', status: '', order: '' });
+          const rel = (r.results || []).filter(x => normUrl(x.url || x.href || '') && !shown.has(normUrl(x.url || x.href))).slice(0, 8);
+          if (rel.length) {
+            el.relatedGenreTitle.textContent = `Más de ${names.join(' + ')}`;
+            el.relatedGenreBlock.classList.remove('hidden');
+            el.relatedSection.classList.remove('hidden');
+            for (const it of rel) {
+              shown.add(normUrl(it.url || it.href));
+              el.relatedGenre.appendChild(cardMeta(it, 'Mismo género'));
+            }
+          }
+        }
+      }
+    } catch {}
+    // Recomendados: otros animes parecidos. Primero por palabras sueltas del
+    // título (puntúa por coincidencias y ordena), luego relleno con el
+    // catálogo del mismo tipo si se conoce. Sin repetir ficha ni saga.
+    try {
+      const scored = new Map();
+      const kws = sagaKeywords(detail.title);
+      for (const w of kws) {
+        try {
+          const r = await window.api.search(w, 1, sourceId, {});
+          for (const it of (r.results || [])) {
+            const k = normUrl(it.url || it.href);
+            if (!k || shown.has(k) || scored.has(k)) continue;
+            const t = String(it.title || '').toLowerCase();
+            let s = 0;
+            for (const kw of kws) if (t.includes(kw)) s++;
+            if (s > 0) scored.set(k, { it, s });
+          }
+        } catch {}
+      }
+      const rel = [...scored.values()].sort((a, b) => b.s - a.s).map(x => x.it);
+      if (rel.length < 12) {
+        try {
+          let typeValue = '';
+          const t = String(detail.type || '').toLowerCase().trim();
+          if (t) {
+            const found = TYPES.find(x => x[0] && (x[1].toLowerCase() === t || x[0] === t));
+            if (found) typeValue = found[0];
+          }
+          const r = await window.api.search('', 1, sourceId, { genre: '', type: typeValue, year: '', status: '', order: 'desc' });
+          for (const it of (r.results || [])) {
+            const k = normUrl(it.url || it.href);
+            if (!k || shown.has(k) || scored.has(k)) continue;
+            scored.set(k, { it, s: 0 });
+            rel.push(it);
+            if (rel.length >= 12) break;
+          }
+        } catch {}
+      }
+      const top = rel.slice(0, 12);
+      if (!top.length) return;
+      el.relatedRecoBlock.classList.remove('hidden');
       el.relatedSection.classList.remove('hidden');
-      for (const it of rel) {
-        el.relatedGenre.appendChild(makeAnimeCard({ ...it, sourceId: it.sourceId || sourceId }, { meta: 'Mismo género' }));
+      for (const it of top) {
+        el.relatedReco.appendChild(cardMeta(it, 'Recomendado'));
       }
     } catch {}
   }
