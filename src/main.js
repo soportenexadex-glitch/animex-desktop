@@ -413,6 +413,8 @@ function registerIpc() {
   ipcMain.handle('lists:for', async (_e, { animeUrl }) => store.findListFor(animeUrl));
   ipcMain.handle('lists:toggle', async (_e, payload) => store.toggleListItem(payload));
   ipcMain.handle('lists:remove', async (_e, payload) => { store.removeListItem(payload); return { ok: true }; });
+  ipcMain.handle('lists:create', async (_e, { name }) => store.createList(name));
+  ipcMain.handle('lists:delete', async (_e, { listId }) => store.deleteList(listId));
 
   // Comprueba si los favoritos tienen episodios nuevos.
   ipcMain.handle('updates:check', async () => {

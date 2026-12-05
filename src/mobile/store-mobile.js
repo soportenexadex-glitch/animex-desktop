@@ -34,6 +34,7 @@ function defaultData() {
     history: {},
     favorites: {},
     lists: { later: {} },
+    listNames: {},
     settings: {
       activeSourceId: 'monoschinos',
       sources: DEFAULT_SOURCES,
@@ -66,6 +67,7 @@ function mergeDefaults(data) {
   d.aniskipIds = (data?.aniskipIds && typeof data.aniskipIds === 'object') ? data.aniskipIds : {};
   d.lists = data?.lists || {};
   d.lists.later = (d.lists.later && typeof d.lists.later === 'object' && !Array.isArray(d.lists.later)) ? d.lists.later : {};
+  d.listNames = (data?.listNames && typeof data.listNames === 'object') ? data.listNames : {};
   if (d.lists.paused || d.lists.done) {
     for (const k of ['paused', 'done']) {
       const old = d.lists[k];
@@ -76,6 +78,17 @@ function mergeDefaults(data) {
       }
       delete d.lists[k];
     }
+  }
+  for (const key of Object.keys(d.lists)) {
+    if (DEFAULT_LISTS.some(l => l.id === key)) continue;
+    if (!d.lists[key] || typeof d.lists[key] !== 'object' || Array.isArray(d.lists[key])) {
+      d.lists[key] = {};
+    }
+    const nm = d.listNames[key];
+    d.listNames[key] = (nm && typeof nm === 'object' && nm.name) ? { name: String(nm.name).slice(0, 60) } : { name: key };
+  }
+  for (const key of Object.keys(d.listNames)) {
+    if (!d.lists[key]) delete d.listNames[key];
   }
   const existing = Array.isArray(d.settings.sources) ? d.settings.sources : [];
   const byId = new Map(existing.map(s => [s.id, s]));
@@ -247,7 +260,40 @@ function clearFavoriteNews(animeUrl) {
 
 function getLists() {
   const d = ensure();
-  return DEFAULT_LISTS.map(l => ({ ...l, count: Object.keys(d.lists[l.id] || {}).length }));
+  const out = DEFAULT_LISTS.map(l => ({ ...l, count: Object.keys(d.lists[l.id] || {}).length }));
+  for (const [id, meta] of Object.entries(d.listNames || {})) {
+    if (DEFAULT_LISTS.some(l => l.id === id)) continue;
+    if (!d.lists[id] || typeof d.lists[id] !== 'object') continue;
+    out.push({ id, name: (meta && meta.name) || id, count: Object.keys(d.lists[id]).length, custom: true });
+  }
+  return out;
+}
+
+function createList(name) {
+  const d = ensure();
+  const clean = String(name || '').trim().slice(0, 60);
+  if (!clean) throw new Error('Ponle un nombre a la lista');
+  let id = 'lista-' + clean.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (!id || id === 'lista-') id = 'lista';
+  let n = 0;
+  let finalId = id;
+  while (d.lists[finalId] || DEFAULT_LISTS.some(l => l.id === finalId)) {
+    n += 1;
+    finalId = `${id}-${n}`;
+  }
+  d.lists[finalId] = {};
+  d.listNames[finalId] = { name: clean };
+  save(d);
+  return { id: finalId, name: clean };
+}
+
+function deleteList(listId) {
+  const d = ensure();
+  if (DEFAULT_LISTS.some(l => l.id === listId)) throw new Error('No se puede eliminar esta lista');
+  delete d.lists[listId];
+  if (d.listNames) delete d.listNames[listId];
+  save(d);
+  return { ok: true };
 }
 
 function getListItems(listId) {
@@ -257,7 +303,7 @@ function getListItems(listId) {
 
 function findListFor(animeUrl) {
   const d = ensure();
-  return DEFAULT_LISTS.filter(l => d.lists[l.id] && d.lists[l.id][animeUrl]).map(l => l.id);
+  return Object.keys(d.lists || {}).filter(id => d.lists[id] && d.lists[id][animeUrl]);
 }
 
 function toggleListItem({ listId, animeUrl, title, image, sourceId }) {
@@ -505,6 +551,11 @@ function importData(raw, { merge = true } = {}) {
   for (const list of DEFAULT_LISTS) {
     d.lists[list.id] = { ...(incoming.lists[list.id] || {}), ...(d.lists[list.id] || {}) };
   }
+  d.listNames = { ...(incoming.listNames || {}), ...(d.listNames || {}) };
+  for (const key of Object.keys(incoming.lists || {})) {
+    if (DEFAULT_LISTS.some(l => l.id === key)) continue;
+    d.lists[key] = { ...(incoming.lists[key] || {}), ...(d.lists[key] || {}) };
+  }
   d.settings.player = { ...incoming.settings.player, ...d.settings.player };
   if (incoming.settings && incoming.settings.theme) d.settings.theme = normalizeTheme(incoming.settings.theme);
   d.recentSearches = Array.from(new Set([...(d.recentSearches || []), ...(incoming.recentSearches || [])])).slice(0, 12);
@@ -518,6 +569,7 @@ export {
   getHistory, getHistoryItem, saveProgress, markEpisode, removeHistory, resetActive,
   getFavorites, isFavorite, toggleFavorite, updateFavoriteMeta, clearFavoriteNews,
   getLists, getListItems, findListFor, toggleListItem, removeListItem,
+  createList, deleteList,
   getSettings, getSources, getActiveSourceId, setActiveSourceId,
   updatePlayerSettings, setCheckUpdatesOnStart, getTheme, setTheme, getChangelogSeen, setChangelogSeen, getAppUpdatesAuto, setAppUpdatesAuto,
   getDiscordSettings, setDiscordSettings,

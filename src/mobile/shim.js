@@ -275,6 +275,8 @@ const api = {
   listsFor: async (animeUrl) => store.findListFor(animeUrl),
   toggleListItem: async (payload) => { const r = store.toggleListItem(payload); emitStoreSoon(); return r; },
   removeListItem: async (payload) => { store.removeListItem(payload); emitStoreSoon(); return { ok: true }; },
+  createList: async ({ name }) => { const r = store.createList(name); emitStoreSoon(); return r; },
+  deleteList: async ({ listId }) => { const r = store.deleteList(listId); emitStoreSoon(); return r; },
 
   checkUpdates: async () => {
     const sources = store.getSettings().sources;

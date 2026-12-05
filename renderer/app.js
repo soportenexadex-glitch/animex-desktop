@@ -2344,6 +2344,7 @@
   async function loadLists() {
     try {
       state.lists = await window.api.getLists();
+      if (!state.lists.find(l => l.id === state.activeList)) state.activeList = 'later';
       renderListChips();
       await renderListItems();
     } catch (e) {
@@ -2371,6 +2372,8 @@
   async function renderListItems() {
     const list = state.lists.find(l => l.id === state.activeList);
     el.listsTitle.textContent = list ? list.name : 'Mis listas';
+    const delBtn = $('#listsDeleteBtn');
+    if (delBtn) delBtn.classList.toggle('hidden', !(list && list.custom));
     const items = await window.api.getListItems(state.activeList);
     el.listsGrid.innerHTML = '';
     el.listsEmpty.classList.toggle('hidden', items.length > 0);
@@ -2389,6 +2392,72 @@
       card.appendChild(btn);
       el.listsGrid.appendChild(card);
     }
+  }
+
+  // Tareas 1-3: nueva lista, compartir lista y eliminar personalizadas.
+  const listsNewBtn = $('#listsNewBtn');
+  const listsNewRow = $('#listsNewRow');
+  const listsNewNameInput = $('#listsNewNameInput');
+  if (listsNewBtn && listsNewRow) {
+    listsNewBtn.addEventListener('click', () => {
+      listsNewRow.classList.toggle('hidden');
+      if (!listsNewRow.classList.contains('hidden') && listsNewNameInput) listsNewNameInput.focus();
+    });
+  }
+  const listsCancelBtn = $('#listsCancelBtn');
+  if (listsCancelBtn && listsNewNameInput) {
+    listsCancelBtn.addEventListener('click', () => {
+      listsNewRow.classList.add('hidden');
+      listsNewNameInput.value = '';
+    });
+  }
+  const listsCreateBtn = $('#listsCreateBtn');
+  if (listsCreateBtn && listsNewNameInput) {
+    listsCreateBtn.addEventListener('click', async () => {
+      const name = listsNewNameInput.value.trim();
+      if (!name) { toast('Ponle un nombre a la lista', 'error'); return; }
+      try {
+        const created = await window.api.createList(name);
+        state.activeList = created.id;
+        listsNewRow.classList.add('hidden');
+        listsNewNameInput.value = '';
+        await loadLists();
+        toast(`Lista "${created.name}" creada`);
+      } catch (e) {
+        toast('No se pudo crear la lista', 'error');
+      }
+    });
+  }
+  const listsShareBtn = $('#listsShareBtn');
+  if (listsShareBtn) {
+    listsShareBtn.addEventListener('click', async () => {
+      try {
+        const list = state.lists.find(l => l.id === state.activeList);
+        const items = await window.api.getListItems(state.activeList);
+        if (!items.length) { toast('La lista está vacía', 'error'); return; }
+        if (window.AnimeXSocial && window.AnimeXSocial.prefillAndOpen) {
+          window.AnimeXSocial.prefillAndOpen(items, list ? list.name : '');
+        }
+      } catch {
+        toast('No se pudo preparar la lista', 'error');
+      }
+    });
+  }
+  const listsDeleteBtn = $('#listsDeleteBtn');
+  if (listsDeleteBtn) {
+    listsDeleteBtn.addEventListener('click', async () => {
+      const list = state.lists.find(l => l.id === state.activeList);
+      if (!list || !list.custom) return;
+      if (!window.confirm(`¿Eliminar la lista "${list.name}"? (tus favoritos e historial no se tocan)`)) return;
+      try {
+        await window.api.deleteList(list.id);
+        state.activeList = 'later';
+        await loadLists();
+        toast('Lista eliminada');
+      } catch {
+        toast('No se pudo eliminar la lista', 'error');
+      }
+    });
   }
 
   // ---------------- History ----------------

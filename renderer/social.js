@@ -4,6 +4,9 @@
 (() => {
   const $ = (id) => document.getElementById(id);
 
+  // Animes pre-rellenados al compartir una lista existente (ver T3).
+  let pendingShareAnimes = [];
+
   function toast(msg, isErr) {
     const t = $('toast');
     if (!t) return;
@@ -271,12 +274,15 @@
     }
   }
 
-  // ---------- Listas compartidas ----------
+  // ---------- Listas compartidas (en vivo para las sincronizadas) ----------
+  let sharesUnsub = null;
   async function loadShares() {
     const inbox = $('sharedInbox');
     const mine = $('sharedMine');
     if (!inbox || !mine) return;
     const c = ctx();
+    try { if (sharesUnsub) sharesUnsub(); } catch {}
+    sharesUnsub = null;
     if (!c) {
       inbox.innerHTML = '<div class="muted">Inicia sesión para ver los compartidos.</div>';
       mine.innerHTML = '';
@@ -285,35 +291,39 @@
     inbox.innerHTML = '<div class="muted">Cargando…</div>';
     mine.innerHTML = '';
     try {
-      const snap = await c.db.collection('shares').doc(c.user.uid).collection('lists').get();
-      const all = (snap.docs || []).map(d => ({ id: d.id, ...(d.data() || {}) }));
-      const received = all.filter(x => x.fromUid && x.fromUid !== c.user.uid);
-      const own = all.filter(x => !x.fromUid || x.fromUid === c.user.uid);
-      const byDate = (a, b) => {
-        const ta = a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0;
-        const tb = b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0;
-        return tb - ta;
-      };
-      received.sort(byDate);
-      own.sort(byDate);
-      renderShareGroup(inbox, received, false);
-      renderShareGroup(mine, own, true);
-      try {
-        const badge = $('sharedBadge');
-        if (badge) {
-          const seen = Number(localStorage.getItem('animex.sharedSeen') || 0);
-          badge.classList.toggle('hidden', !(received.length && received.length > seen));
-          if (received.length > seen) badge.textContent = String(received.length - seen > 9 ? '9+' : received.length);
-        }
-        if (document.querySelector('#view-shared.active')) {
-          try { localStorage.setItem('animex.sharedSeen', String(received.length)); } catch {}
-          const b2 = $('sharedBadge');
-          if (b2) b2.classList.add('hidden');
-        }
-      } catch {}
+      const q = c.db.collection('shares').doc(c.user.uid).collection('lists');
+      sharesUnsub = q.onSnapshot((snap) => {
+        try { renderShareSnap(snap, inbox, mine, c); } catch {}
+      }, () => {
+        inbox.innerHTML = '<div class="muted">No se pudieron cargar. Revisa las reglas de Firestore.</div>';
+      });
     } catch {
       inbox.innerHTML = '<div class="muted">No se pudieron cargar. Revisa las reglas de Firestore.</div>';
     }
+  }
+
+  function renderShareSnap(snap, inbox, mine, c) {
+    const all = (snap.docs || []).map(d => ({ id: d.id, ...(d.data() || {}) }));
+    const received = all.filter(x => x.fromUid && x.fromUid !== c.user.uid);
+    const own = all.filter(x => !x.fromUid || x.fromUid === c.user.uid);
+    const ts = (x) => (x.updatedAt && x.updatedAt.toMillis ? x.updatedAt.toMillis() : (x.createdAt && x.createdAt.toMillis ? x.createdAt.toMillis() : 0));
+    received.sort((a, b) => ts(b) - ts(a));
+    own.sort((a, b) => ts(b) - ts(a));
+    renderShareGroup(inbox, received, false);
+    renderShareGroup(mine, own, true);
+    try {
+      const badge = $('sharedBadge');
+      if (badge) {
+        const seen = Number(localStorage.getItem('animex.sharedSeen') || 0);
+        badge.classList.toggle('hidden', !(received.length && received.length > seen));
+        if (received.length > seen) badge.textContent = String(received.length - seen > 9 ? '9+' : received.length);
+      }
+      if (document.querySelector('#view-shared.active')) {
+        try { localStorage.setItem('animex.sharedSeen', String(received.length)); } catch {}
+        const b2 = $('sharedBadge');
+        if (b2) b2.classList.add('hidden');
+      }
+    } catch {}
   }
 
   function renderShareGroup(box, lists, isMine) {
@@ -325,40 +335,111 @@
     for (const l of lists) box.appendChild(shareCard(l, isMine));
   }
 
+  function isLiveList(l) {
+    return Array.isArray(l.memberUids) && l.memberUids.length > 0;
+  }
+
+  // Reparte un cambio a la copia de cada miembro (sync en vivo, T4-T5).
+  async function fanOutAnimes(listDoc, animes, mode) {
+    const c = ctx();
+    if (!c || !listDoc) return;
+    const uids = new Set([c.user.uid, ...(listDoc.memberUids || [])]);
+    if (listDoc.fromUid) uids.add(listDoc.fromUid);
+    try {
+      const batch = c.db.batch();
+      for (const uid of uids) {
+        const ref = c.db.collection('shares').doc(uid).collection('lists').doc(listDoc.id);
+        if (mode === 'add') {
+          batch.set(ref, {
+            animes: firebase.firestore.FieldValue.arrayUnion(...animes),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          }, { merge: true });
+        } else {
+          batch.set(ref, {
+            animes,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          }, { merge: true });
+        }
+      }
+      await batch.commit();
+    } catch {
+      toast('No se pudo sincronizar con los demás', true);
+    }
+  }
+
   function shareCard(l, isMine) {
     const div = document.createElement('div');
     div.className = 'report-card';
+    const live = isLiveList(l);
     const animes = Array.isArray(l.animes) ? l.animes : [];
+    const memberNames = (l.members || []).map(m => m.email || m.uid).filter(Boolean);
+    let myEmail = '';
+    try { const u = window.AnimeXCloud && window.AnimeXCloud.user ? window.AnimeXCloud.user() : null; myEmail = (u && u.email) || ''; } catch {}
     div.innerHTML =
       `<div class="report-main">` +
-      `<div class="report-title">${esc(l.title || 'Lista sin nombre')} · ${animes.length} anime(s)</div>` +
+      `<div class="report-title">${esc(l.title || 'Lista sin nombre')} · ${animes.length} anime(s)${live ? ' · <span class="pill accent">En vivo</span>' : ''}</div>` +
       `<div class="muted small">${isMine
-        ? 'Compartida con ' + esc((l.sharedWithEmails || []).join(', ') || '—')
-        : 'De ' + esc(l.fromName || l.fromEmail || '—') + ' · ' + esc(fmtDate(l.createdAt))}</div>` +
+        ? 'Compartida con ' + esc((l.sharedWithEmails || []).join(', ') || memberNames.filter(e => e !== myEmail).join(', ') || '—')
+        : 'De ' + esc(l.fromName || l.fromEmail || '—') + ' · ' + esc(fmtDate(l.createdAt))}` +
+      (live ? `<br>Miembros: ${esc(memberNames.join(', ') || '—')}` : '') +
+      `</div>` +
       `</div><div class="report-actions"></div>`;
     const grid = document.createElement('div');
     grid.className = 'grid-cards share-animes hidden';
-    for (const a of animes) {
-      const card = document.createElement('div');
-      card.className = 'anime-card';
-      card.innerHTML =
-        (a.image ? `<img class="anime-card-poster" src="${esc(a.image)}" alt="" loading="lazy" />` : '<div class="anime-card-ph">◎</div>') +
-        `<div class="anime-card-body"><div class="anime-card-title">${esc(a.title || 'Sin título')}</div></div>`;
-      card.addEventListener('click', () => {
-        try {
-          if (window.AnimeXNav && window.AnimeXNav.openAnime) {
-            window.AnimeXNav.openAnime({ url: a.url, title: a.title, image: a.image, sourceId: a.sourceId });
-          }
-        } catch {}
-      });
-      grid.appendChild(card);
-    }
+    const paintGrid = () => {
+      grid.innerHTML = '';
+      for (const a of (Array.isArray(l.animes) ? l.animes : [])) {
+        const card = document.createElement('div');
+        card.className = 'anime-card';
+        card.innerHTML =
+          (a.image ? `<img class="anime-card-poster" src="${esc(a.image)}" alt="" loading="lazy" />` : '<div class="anime-card-ph">◎</div>') +
+          `<div class="anime-card-body"><div class="anime-card-title">${esc(a.title || 'Sin título')}</div></div>`;
+        card.addEventListener('click', () => {
+          try {
+            if (window.AnimeXNav && window.AnimeXNav.openAnime) {
+              window.AnimeXNav.openAnime({ url: a.url, title: a.title, image: a.image, sourceId: a.sourceId });
+            }
+          } catch {}
+        });
+        if (live) {
+          const rm = document.createElement('button');
+          rm.className = 'card-fav';
+          rm.textContent = '✕';
+          rm.title = 'Quitar de la lista (para todos)';
+          rm.addEventListener('click', async (ev) => {
+            ev.stopPropagation();
+            try {
+              const snap = await ctx().db.collection('shares').doc(ctx().user.uid).collection('lists').doc(l.id).get();
+              const cur = ((snap.exists && snap.data()) || {}).animes || [];
+              await fanOutAnimes({ ...l, id: l.id }, cur.filter(x => x.url !== a.url), 'set');
+              toast('Quitado de la lista');
+            } catch {
+              toast('No se pudo quitar', true);
+            }
+          });
+          card.appendChild(rm);
+        }
+        grid.appendChild(card);
+      }
+    };
+    paintGrid();
     const box = div.querySelector('.report-actions');
     const viewBtn = document.createElement('button');
     viewBtn.className = 'btn btn-ghost';
     viewBtn.textContent = 'Ver';
     viewBtn.addEventListener('click', () => grid.classList.toggle('hidden'));
     box.appendChild(viewBtn);
+    if (live) {
+      const addBtn = document.createElement('button');
+      addBtn.className = 'btn btn-ghost';
+      addBtn.textContent = '＋ Añadir anime';
+      addBtn.title = 'Busca y añade (se sincroniza con todos)';
+      addBtn.addEventListener('click', () => {
+        const row = div.parentElement.querySelector('.share-add-row');
+        if (row) row.classList.toggle('hidden');
+      });
+      box.appendChild(addBtn);
+    }
     if (!isMine) {
       const favBtn = document.createElement('button');
       favBtn.className = 'btn btn-ghost';
@@ -375,6 +456,54 @@
     box.appendChild(delBtn);
     const wrap = document.createElement('div');
     wrap.appendChild(div);
+    if (live) {
+      const row = document.createElement('div');
+      row.className = 'settings-actions share-add-row hidden';
+      row.style.marginTop = '0';
+      const inp = document.createElement('input');
+      inp.className = 'search-input';
+      inp.type = 'text';
+      inp.placeholder = 'Buscar anime para añadir…';
+      const go = document.createElement('button');
+      go.className = 'btn btn-ghost';
+      go.textContent = 'Buscar';
+      const res = document.createElement('div');
+      res.className = 'pick-list';
+      res.style.flexBasis = '100%';
+      const run = async () => {
+        const q = inp.value.trim();
+        if (!q) return;
+        res.innerHTML = '<div class="muted">Buscando…</div>';
+        try {
+          const s = await window.api.getSettings().catch(() => null);
+          const r = await window.api.search(q, 1, (s && s.activeSourceId) || undefined, {});
+          res.innerHTML = '';
+          for (const it of (r.results || []).filter(x => x.url || x.href).slice(0, 12)) {
+            const lab = document.createElement('label');
+            lab.className = 'pick-item';
+            lab.innerHTML = `${it.image ? `<img class="pick-thumb" src="${esc(it.image)}" alt="" loading="lazy" />` : '<div class="pick-thumb"></div>'}<span>${esc(it.title || 'Sin título')}</span><button class="btn btn-ghost tiny" type="button">＋</button>`;
+            lab.querySelector('button').addEventListener('click', async () => {
+              const anime = {
+                url: it.url || it.href, title: it.title || '',
+                image: it.image || '', sourceId: it.sourceId || '',
+              };
+              await fanOutAnimes(l, [anime], 'add');
+              toast('Añadido y sincronizado');
+            });
+            res.appendChild(lab);
+          }
+          if (!res.children.length) res.innerHTML = '<div class="muted">Sin resultados.</div>';
+        } catch {
+          res.innerHTML = '<div class="muted">No se pudo buscar.</div>';
+        }
+      };
+      go.addEventListener('click', run);
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+      row.appendChild(inp);
+      row.appendChild(go);
+      row.appendChild(res);
+      wrap.appendChild(row);
+    }
     wrap.appendChild(grid);
     return wrap;
   }
@@ -410,11 +539,133 @@
     }
   }
 
+  function animePickLab(a, checked) {
+    const lab = document.createElement('label');
+    lab.className = 'pick-item';
+    lab.innerHTML = `${a.image ? `<img class="pick-thumb" src="${esc(a.image)}" alt="" loading="lazy" />` : '<div class="pick-thumb"></div>'}<input type="checkbox" value="${esc(a.url || '')}"${checked ? ' checked' : ''} /> <span>${esc(a.title || 'Sin título')}</span>`;
+    lab.dataset.title = a.title || '';
+    lab.dataset.image = a.image || '';
+    lab.dataset.source = a.sourceId || '';
+    lab.dataset.origin = 'search';
+    return lab;
+  }
+
+  function renderPendingPicks() {
+    const sp = $('sharedSearchPick');
+    if (!sp) return;
+    // Limpia solo los pre-rellenados anteriores, conserva búsquedas.
+    sp.querySelectorAll('[data-origin="prefill"]').forEach(n => n.remove());
+    for (const a of pendingShareAnimes) {
+      const lab = animePickLab(a, true);
+      lab.dataset.origin = 'prefill';
+      sp.prepend(lab);
+    }
+  }
+
+  // T3: compartir una lista existente: pre-rellena y abre el panel.
+  function prefillAndOpen(animes, listName) {
+    pendingShareAnimes = (animes || []).map(a => ({
+      url: a.url || '', title: a.title || '',
+      image: a.image || '', sourceId: a.sourceId || '',
+    })).filter(a => a.url);
+    const ni = $('sharedNameInput');
+    if (ni && listName && !ni.value) ni.value = String(listName).slice(0, 60);
+    if (window.AnimeXNav && window.AnimeXNav.show) window.AnimeXNav.show('shared');
+    openCreatePanel(true).then(() => renderPendingPicks()).catch(() => {});
+  }
+
+  // T1: buscar cualquier anime y añadirlo a la lista que se está creando.
+  async function doSharedSearch() {
+    const inp = $('sharedSearchInput');
+    const box = $('sharedSearchPick');
+    if (!inp || !box) return;
+    const q = inp.value.trim();
+    if (!q) { toast('Escribe algo para buscar', true); return; }
+    box.innerHTML = '<div class="muted">Buscando…</div>';
+    try {
+      const s = await window.api.getSettings().catch(() => null);
+      const sourceId = (s && s.activeSourceId) || undefined;
+      const r = await window.api.search(q, 1, sourceId, {});
+      const list = (r.results || []).filter(x => x.url || x.href);
+      box.innerHTML = '';
+      // Conserva los pre-rellenados (T3) arriba del todo.
+      renderPendingPicks();
+      if (!list.length) {
+        const d = document.createElement('div');
+        d.className = 'muted';
+        d.textContent = 'Sin resultados.';
+        box.appendChild(d);
+        return;
+      }
+      for (const it of list.slice(0, 30)) {
+        box.appendChild(animePickLab({
+          url: it.url || it.href, title: it.title || '',
+          image: it.image || '', sourceId: it.sourceId || sourceId || '',
+        }, false));
+      }
+    } catch {
+      box.innerHTML = '<div class="muted">No se pudo buscar.</div>';
+    }
+  }
+
+  function collectPickedAnimes() {
+    const out = [];
+    const seen = new Set();
+    for (const sel of ['#sharedAnimePick', '#sharedSearchPick']) {
+      const checks = Array.from(document.querySelectorAll(`${sel} input[type="checkbox"]:checked`));
+      for (const ch of checks) {
+        const url = ch.value;
+        if (!url || seen.has(url)) continue;
+        seen.add(url);
+        const lab = ch.closest('label');
+        out.push({
+          url,
+          title: (lab && lab.dataset.title) || '',
+          image: (lab && lab.dataset.image) || '',
+          sourceId: (lab && lab.dataset.source) || '',
+        });
+      }
+    }
+    return out;
+  }
+
+  // T2: crear lista privada (sin compartir).
+  async function createPrivateList() {
+    const title = ($('sharedNameInput') || {}).value ? $('sharedNameInput').value.trim().slice(0, 60) : '';
+    if (!title) { toast('Ponle un nombre a la lista', true); return; }
+    const animes = collectPickedAnimes();
+    if (!animes.length) { toast('Elige al menos un anime', true); return; }
+    try {
+      const created = await window.api.createList(title);
+      for (const a of animes) {
+        try {
+          await window.api.toggleListItem({
+            listId: created.id, animeUrl: a.url, title: a.title,
+            image: a.image, sourceId: a.sourceId,
+          });
+        } catch {}
+      }
+      if ($('sharedNameInput')) $('sharedNameInput').value = '';
+      toast(`Lista "${created.name}" creada con ${animes.length} anime(s)`);
+      await openCreatePanel(false);
+    } catch (e) {
+      toast('No se pudo crear la lista', true);
+    }
+  }
   async function openCreatePanel(open) {
     const p = $('sharedCreatePanel');
     if (!p) return;
     p.classList.toggle('hidden', !open);
-    if (!open) return;
+    if (!open) {
+      pendingShareAnimes = [];
+      return;
+    }
+    // Limpia pre-rellenados de una vez anterior; los resultados de búsqueda
+    // del usuario se conservan.
+    try {
+      const sp = $('sharedSearchPick');
+      if (sp) sp.querySelectorAll('[data-origin="prefill"]').forEach(n => n.remove());
+    } catch {}
     const ap = $('sharedAnimePick');
     const fp = $('sharedFriendPick');
     if (ap) {
@@ -455,27 +706,26 @@
     if (!c) { toast('Inicia sesión primero', true); return; }
     const title = ($('sharedNameInput') || {}).value ? $('sharedNameInput').value.trim().slice(0, 60) : '';
     if (!title) { toast('Ponle un nombre a la lista', true); return; }
-    const animeChecks = Array.from(document.querySelectorAll('#sharedAnimePick input[type="checkbox"]:checked'));
-    if (!animeChecks.length) { toast('Elige al menos un anime', true); return; }
+    const animes = collectPickedAnimes();
+    if (!animes.length) { toast('Elige al menos un anime', true); return; }
     const friendChecks = Array.from(document.querySelectorAll('#sharedFriendPick input[type="checkbox"]:checked'));
     if (!friendChecks.length) { toast('Elige al menos un amigo', true); return; }
-    const animes = animeChecks.map(ch => {
-      const lab = ch.closest('label');
-      return {
-        url: ch.value, title: (lab && lab.dataset.title) || '',
-        image: (lab && lab.dataset.image) || '', sourceId: (lab && lab.dataset.source) || '',
-      };
-    });
     const myName = ($('profileNameInput') || {}).value
       ? $('profileNameInput').value.trim()
       : ((c.user.displayName || (c.user.email || '').split('@')[0]) || '');
+    const memberUids = [c.user.uid, ...friendChecks.map(ch => ch.value)];
     const id = `sl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     const payload = {
       title, animes,
       fromUid: c.user.uid, fromEmail: c.user.email || '', fromName: myName,
       sharedWith: friendChecks.map(ch => ch.value),
       sharedWithEmails: friendChecks.map(ch => ch.dataset.email || ''),
+      memberUids,
+      members: [{ uid: c.user.uid, email: c.user.email || '' },
+        ...friendChecks.map(ch => ({ uid: ch.value, email: ch.dataset.email || '' }))],
+      live: true,
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
     };
     try {
       const batch = c.db.batch();
@@ -508,7 +758,7 @@
     loadShares().catch(() => {});
   }
 
-  window.AnimeXSocial = { onView, refreshAll, refresh: loadShares };
+  window.AnimeXSocial = { onView, refreshAll, refresh: loadShares, prefillAndOpen, collectPickedAnimes };
 
   // El chip se pinta al arrancar con lo último conocido (sin esperar a la nube).
   paintCachedChip();
@@ -521,7 +771,11 @@
       on('friendCodeCopyBtn', copyFriendCode);
       on('sharedNewBtn', () => openCreatePanel(true));
       on('sharedCancelBtn', () => openCreatePanel(false));
-      on('sharedCreateBtn', createSharedList);
+      on('sharedCreateBtn', createPrivateList);
+      on('sharedShareBtn', createSharedList);
+      on('sharedSearchBtn', doSharedSearch);
+      const se = $('sharedSearchInput');
+      if (se) se.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSharedSearch(); });
       const fe = $('friendEmailInput');
       if (fe) fe.addEventListener('keydown', (e) => { if (e.key === 'Enter') addFriend(); });
     }, { once: true });
@@ -532,7 +786,11 @@
     on('friendCodeCopyBtn', copyFriendCode);
     on('sharedNewBtn', () => openCreatePanel(true));
     on('sharedCancelBtn', () => openCreatePanel(false));
-    on('sharedCreateBtn', createSharedList);
+    on('sharedCreateBtn', createPrivateList);
+    on('sharedShareBtn', createSharedList);
+    on('sharedSearchBtn', doSharedSearch);
+    const se = $('sharedSearchInput');
+    if (se) se.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSharedSearch(); });
     const fe = $('friendEmailInput');
     if (fe) fe.addEventListener('keydown', (e) => { if (e.key === 'Enter') addFriend(); });
   }

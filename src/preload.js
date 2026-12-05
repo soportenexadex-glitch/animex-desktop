@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('api', {
   listsFor: (animeUrl) => ipcRenderer.invoke('lists:for', { animeUrl }),
   toggleListItem: (payload) => ipcRenderer.invoke('lists:toggle', payload),
   removeListItem: (payload) => ipcRenderer.invoke('lists:remove', payload),
+  createList: (name) => ipcRenderer.invoke('lists:create', { name }),
+  deleteList: (listId) => ipcRenderer.invoke('lists:delete', { listId }),
 
   checkUpdates: () => ipcRenderer.invoke('updates:check'),
 

@@ -157,6 +157,16 @@
             <h1 id="listsTitle">Ver más tarde</h1>
             <p class="muted">Guarda animes para verlos cuando quieras.</p>
           </div>
+          <div class="head-actions">
+            <button id="listsNewBtn" class="btn btn-ghost">＋ Nueva lista</button>
+            <button id="listsShareBtn" class="btn btn-ghost">Compartir lista</button>
+            <button id="listsDeleteBtn" class="btn btn-ghost hidden">Eliminar lista</button>
+          </div>
+        </div>
+        <div id="listsNewRow" class="settings-actions hidden" style="margin:0 0 14px">
+          <input id="listsNewNameInput" class="search-input" type="text" maxlength="60" placeholder="Nombre de la lista" />
+          <button id="listsCreateBtn" class="btn btn-primary">Crear</button>
+          <button id="listsCancelBtn" class="btn btn-ghost">Cancelar</button>
         </div>
         <div id="listsChips" class="chip-row"></div>
         <div id="listsGrid" class="grid-cards"></div>
@@ -188,11 +198,20 @@
             <div id="sharedAnimePick" class="pick-list"></div>
           </div>
           <div class="field">
+            <span class="muted small">Añadir buscando (cualquier anime)</span>
+            <div class="settings-actions" style="margin-top:0">
+              <input id="sharedSearchInput" class="search-input" type="text" placeholder="Busca un anime…" />
+              <button id="sharedSearchBtn" class="btn btn-ghost" type="button">Buscar</button>
+            </div>
+            <div id="sharedSearchPick" class="pick-list"></div>
+          </div>
+          <div class="field">
             <span class="muted small">Compartir con</span>
             <div id="sharedFriendPick" class="pick-list"></div>
           </div>
           <div class="settings-actions">
-            <button id="sharedCreateBtn" class="btn btn-primary">Crear y compartir</button>
+            <button id="sharedCreateBtn" class="btn btn-ghost">Crear lista</button>
+            <button id="sharedShareBtn" class="btn btn-primary">Crear y compartir</button>
             <button id="sharedCancelBtn" class="btn btn-ghost">Cancelar</button>
           </div>
         </div>

@@ -20,6 +20,9 @@
 > explícita manda (Mega directo en iframe, resto con prioridad + directo de
 > respaldo); chip de perfil con caché al arrancar y sin "…" fantasma; CTA de
 > siguiente sin solape en fullscreen.
+> Listas: buscador en el panel de compartir, crear privada, compartir lista
+> existente, listas personalizadas (crear/borrar) y compartidas en vivo con
+> edición colaborativa (fan-out por miembro + onSnapshot).
 
 ## Qué es
 App de escritorio (Electron) para ver anime en español. Stack: Electron +

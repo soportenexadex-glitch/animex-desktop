@@ -106,9 +106,11 @@ function defaultData() {
     history: {},
     // { [animeUrl]: { title, image, url, addedAt, sourceId, episodeCount, newEpisodes } }
     favorites: {},
-    // { later: { [animeUrl]: {...} }, paused: {...}, done: {...} }
-    // Solo existe "Ver más tarde": lo que hubiera en pausa/terminado se muda aquí.
+    // { later: { [animeUrl]: {...} }, ... customs ... }
+    // Solo existe "Ver más tarde" por defecto; las personalizadas viven en
+    // listNames { [id]: { name } }.
     lists: { later: {} },
+    listNames: {},
     settings: {
       activeSourceId: 'monoschinos',
       sources: DEFAULT_SOURCES,
@@ -144,19 +146,32 @@ function mergeDefaults(data) {
   for (const list of DEFAULT_LISTS) {
     if (!d.lists[list.id] || typeof d.lists[list.id] !== 'object') d.lists[list.id] = {};
   }
-  // Solo queda "Ver más tarde": lo que hubiera en pausa/terminado se muda
-  // aquí una vez en vez de perderse.
+  d.listNames = (data?.listNames && typeof data.listNames === 'object') ? data.listNames : {};
+  // Migración antigua (una sola vez): pausa/terminado se mudan a "Ver más
+  // tarde". Las demás claves desconocidas se conservan como personalizadas.
   for (const key of Object.keys(d.lists)) {
     if (DEFAULT_LISTS.some(l => l.id === key)) continue;
-    const old = d.lists[key];
-    if (old && typeof old === 'object' && !Array.isArray(old)) {
-      for (const [url, item] of Object.entries(old)) {
-        if (url && item && typeof item === 'object' && !d.lists.later[url]) {
-          d.lists.later[url] = item;
+    if (key === 'paused' || key === 'done') {
+      const old = d.lists[key];
+      if (old && typeof old === 'object' && !Array.isArray(old)) {
+        for (const [url, item] of Object.entries(old)) {
+          if (url && item && typeof item === 'object' && !d.lists.later[url]) {
+            d.lists.later[url] = item;
+          }
         }
       }
+      delete d.lists[key];
+      delete d.listNames[key];
+      continue;
     }
-    delete d.lists[key];
+    if (!d.lists[key] || typeof d.lists[key] !== 'object' || Array.isArray(d.lists[key])) {
+      d.lists[key] = {};
+    }
+    const nm = d.listNames[key];
+    d.listNames[key] = (nm && typeof nm === 'object' && nm.name) ? { name: String(nm.name).slice(0, 60) } : { name: key };
+  }
+  for (const key of Object.keys(d.listNames)) {
+    if (!d.lists[key]) delete d.listNames[key];
   }
 
   // Ensure builtin sources exist; keep user custom sources
@@ -372,10 +387,48 @@ function clearFavoriteNews(animeUrl) {
 
 function getLists() {
   const d = ensure();
-  return DEFAULT_LISTS.map(l => ({
+  const out = DEFAULT_LISTS.map(l => ({
     ...l,
     count: Object.keys(d.lists[l.id] || {}).length,
   }));
+  for (const [id, meta] of Object.entries(d.listNames || {})) {
+    if (DEFAULT_LISTS.some(l => l.id === id)) continue;
+    if (!d.lists[id] || typeof d.lists[id] !== 'object') continue;
+    out.push({
+      id,
+      name: (meta && meta.name) || id,
+      count: Object.keys(d.lists[id]).length,
+      custom: true,
+    });
+  }
+  return out;
+}
+
+function createList(name) {
+  const d = ensure();
+  const clean = String(name || '').trim().slice(0, 60);
+  if (!clean) throw new Error('Ponle un nombre a la lista');
+  let id = 'lista-' + clean.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (!id || id === 'lista-') id = 'lista';
+  let n = 0;
+  let finalId = id;
+  while (d.lists[finalId] || DEFAULT_LISTS.some(l => l.id === finalId)) {
+    n += 1;
+    finalId = `${id}-${n}`;
+  }
+  d.lists[finalId] = {};
+  d.listNames[finalId] = { name: clean };
+  save(d);
+  return { id: finalId, name: clean };
+}
+
+function deleteList(listId) {
+  const d = ensure();
+  if (DEFAULT_LISTS.some(l => l.id === listId)) throw new Error('No se puede eliminar esta lista');
+  delete d.lists[listId];
+  if (d.listNames) delete d.listNames[listId];
+  save(d);
+  return { ok: true };
 }
 
 function getListItems(listId) {
@@ -385,7 +438,7 @@ function getListItems(listId) {
 
 function findListFor(animeUrl) {
   const d = ensure();
-  return DEFAULT_LISTS.filter(l => d.lists[l.id] && d.lists[l.id][animeUrl]).map(l => l.id);
+  return Object.keys(d.lists || {}).filter(id => d.lists[id] && d.lists[id][animeUrl]);
 }
 
 function toggleListItem({ listId, animeUrl, title, image, sourceId }) {
@@ -618,6 +671,12 @@ function importData(raw, { merge = true } = {}) {
   for (const list of DEFAULT_LISTS) {
     d.lists[list.id] = { ...(incoming.lists[list.id] || {}), ...(d.lists[list.id] || {}) };
   }
+  // Listas personalizadas: se mezclan por id sin perder ningún lado.
+  d.listNames = { ...(incoming.listNames || {}), ...(d.listNames || {}) };
+  for (const key of Object.keys(incoming.lists || {})) {
+    if (DEFAULT_LISTS.some(l => l.id === key)) continue;
+    d.lists[key] = { ...(incoming.lists[key] || {}), ...(d.lists[key] || {}) };
+  }
   d.settings.player = { ...incoming.settings.player, ...d.settings.player };
   if (incoming.settings && incoming.settings.theme) d.settings.theme = normalizeTheme(incoming.settings.theme);
   d.recentSearches = Array.from(new Set([
@@ -646,6 +705,7 @@ module.exports = {
   getHistory, getHistoryItem, saveProgress, markEpisode, removeHistory,
   getFavorites, isFavorite, toggleFavorite, updateFavoriteMeta, clearFavoriteNews,
   getLists, getListItems, findListFor, toggleListItem, removeListItem,
+  createList, deleteList,
   getSettings, getSources, getActiveSourceId, setActiveSourceId,
   updatePlayerSettings, setCheckUpdatesOnStart, getTheme, setTheme,
   getChangelogSeen, setChangelogSeen,
