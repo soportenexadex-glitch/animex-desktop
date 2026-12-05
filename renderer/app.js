@@ -2694,11 +2694,34 @@
   const detailFailUntil = new Map();
   let detailFetchInFlight = false;
 
-  // Rellena carátulas que falten (p. ej. búsqueda vacía en JKanime): de una en
-  // una, visibles primero, con pausa entre peticiones y parada al tercer fallo
-  // seguido (servidor saturado), para no saturar ni auto-bloquearse.
+  // Rellena carátulas que falten (p. ej. búsqueda vacía en JKanime): hasta 5
+  // peticiones a la vez (como un navegador normal), visibles primero, con
+  // parada a los 3 fallos seguidos y pausa de 60 s por URL si falla.
   let coverChain = Promise.resolve();
   let coverRunning = false;
+  async function fillOneCover(card, shared) {
+    if (!card.isConnected) return;
+    const item = card._animeItem;
+    if (!item) return;
+    const url = item.url || item.href || '';
+    if (!url || Date.now() < (detailFailUntil.get(url) || 0)) return;
+    let d = null;
+    try { d = await getCardDetail(item); } catch { d = null; }
+    if (shared.stop) return;
+    if (d && d.image) {
+      shared.fails = 0;
+      try {
+        const img = card.querySelector('img.anime-card-poster');
+        if (img) { img.src = d.image; img.style.visibility = 'visible'; }
+        card._animeItem = { ...item, image: d.image };
+        card.removeAttribute('data-needs-cover');
+      } catch {}
+    } else {
+      detailFailUntil.set(url, Date.now() + 60000);
+      shared.fails += 1;
+      if (shared.fails >= 3) shared.stop = true;
+    }
+  }
   function fillMissingCovers() {
     const cards = Array.from(el.searchResults.querySelectorAll('.anime-card[data-needs-cover]'));
     if (!cards.length || coverRunning) return;
@@ -2713,30 +2736,16 @@
     const queue = vis.concat(rest);
     // catch previo: un rechazo anterior no debe bloquear los siguientes.
     coverChain = coverChain.catch(() => {}).then(async () => {
-      let fails = 0;
+      const shared = { fails: 0, stop: false };
       try {
-        for (const card of queue) {
-          if (!card.isConnected) continue;
-          const item = card._animeItem;
-          if (!item) continue;
-          const url = item.url || item.href || '';
-          if (!url || Date.now() < (detailFailUntil.get(url) || 0)) continue;
-          await new Promise(r => setTimeout(r, 250));
-          let d = null;
-          try { d = await getCardDetail(item); } catch { d = null; }
-          if (d && d.image) {
-            fails = 0;
-            try {
-              const img = card.querySelector('img.anime-card-poster');
-              if (img) { img.src = d.image; img.style.visibility = 'visible'; }
-              card._animeItem = { ...item, image: d.image };
-              card.removeAttribute('data-needs-cover');
-            } catch {}
-          } else {
-            detailFailUntil.set(url, Date.now() + 60000);
-            if (++fails >= 3) break;
+        let idx = 0;
+        const workers = Array.from({ length: Math.min(5, queue.length) }, async () => {
+          while (idx < queue.length && !shared.stop) {
+            const card = queue[idx++];
+            await fillOneCover(card, shared);
           }
-        }
+        });
+        await Promise.all(workers);
       } finally {
         coverRunning = false;
       }
