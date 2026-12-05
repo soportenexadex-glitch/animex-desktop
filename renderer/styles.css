@@ -348,6 +348,8 @@ img { display: block; max-width: 100%; }
   box-shadow: 0 6px 24px rgba(0,0,0,0.55); transition: 0.15s ease;
 }
 .skip-cta:hover { background: var(--accent); color: #fff; }
+/* En pantalla completa la barra flota abajo: los botones suben para no pisarla. */
+.player-card:fullscreen .skip-cta { bottom: 150px; }
 
 .toast {
   position: fixed; bottom: 24px; right: 24px; background: #1d2a3d; color: #fff; padding: 12px 16px;
@@ -612,7 +614,10 @@ video::cue {
 }
 .profile-chip:hover { border-color: rgba(255,106,61,0.45); }
 .profile-chip img {
-  width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: var(--accent-soft);
+  width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: var(--accent-soft); flex: none;
+}
+.profile-chip #profileChipName {
+  min-width: 0; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .profile-top { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
 .profile-photo {

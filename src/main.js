@@ -321,7 +321,24 @@ function registerIpc() {
     }
 
     const res = await provider.getEpisodeStream(animeUrl, episode, { exclude: excluded });
-    if (res.type === 'iframe' || res.type === 'none') {
+
+    // Elección explícita del usuario desde el selector (no 'auto' ni 'jkanime'):
+    // manda sobre el automático. Mega va directo en iframe; el resto se
+    // resuelve con el elegido primero y el directo queda como último recurso.
+    const explicit = (preferServer && preferServer !== 'auto' && preferServer !== 'jkanime') ? preferServer : null;
+    const serverMatches = (s) => !!s && ((s.embedUrl || s.url) === explicit || (explicit && s.name === explicit));
+    if (explicit) {
+      const chosen = (res.servers || []).find(serverMatches);
+      if (chosen && /mega/i.test(`${chosen.name || ''} ${chosen.url || ''}`)
+        && !excluded.includes(chosen.embedUrl || chosen.url)) {
+        const megaUrl = chosen.embedUrl || chosen.url;
+        return done({ ...res, url: megaUrl, type: 'iframe', source: chosen.name || 'Mega', serverUrl: megaUrl });
+      }
+    }
+    const chosenIsDirect = !!(explicit && res.url && res.type !== 'iframe' && res.type !== 'none'
+      && ([res.url, res.embedUrl, res.serverUrl].filter(Boolean).includes(explicit)
+        || (res.source && res.source === explicit)));
+    if (res.type === 'iframe' || res.type === 'none' || (explicit && !chosenIsDirect)) {
       // Intentar los embeds hasta obtener un HLS con segmentos realmente
       // descargables. Se omiten los que ya fallaron (failover del reproductor).
       // Para JKanime y AnimeFLV se prueban todos sus servidores; Mega no

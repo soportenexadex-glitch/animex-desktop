@@ -16,7 +16,10 @@
 > (por palabras del título con puntuación + relleno del catálogo, sin repetir);
 > reportes con minuto (positionSec) desde el reproductor; relleno de carátulas
 > en búsquedas sin imagen (una a una, visibles primero, con pausa ante fallos);
-> selector con todos los servidores del capítulo (JKanime/AnimeFLV).
+> selector con todos los servidores del capítulo (JKanime/AnimeFLV); la elección
+> explícita manda (Mega directo en iframe, resto con prioridad + directo de
+> respaldo); chip de perfil con caché al arrancar y sin "…" fantasma; CTA de
+> siguiente sin solape en fullscreen.
 
 ## Qué es
 App de escritorio (Electron) para ver anime en español. Stack: Electron +

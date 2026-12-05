@@ -48,14 +48,25 @@
         if (photoURL) { img.src = photoURL; img.style.display = ''; }
         else { img.removeAttribute('src'); img.style.display = 'none'; }
       }
-      if (name) name.textContent = String(displayName || (email || '').split('@')[0] || '…');
+      if (name) name.textContent = String(displayName || (email || '').split('@')[0] || '');
+    } catch {}
+  }
+
+  // Pinta el chip con lo último guardado, sin esperar a la nube (evita que
+  // se quede en "…" al arrancar o si la primera carga falla).
+  function paintCachedChip() {
+    try {
+      const raw = localStorage.getItem('animex.profile');
+      if (!raw) return;
+      const p = JSON.parse(raw);
+      if (p && (p.displayName || p.photoURL)) paintChip(p.displayName, p.photoURL, '');
     } catch {}
   }
 
   // ---------- Perfil ----------
   async function loadProfile() {
     const c = ctx();
-    if (!c) return;
+    if (!c) { paintCachedChip(); return; }
     try {
       const snap = await c.db.collection('profiles').doc(c.user.uid).get();
       const p = (snap && snap.exists && snap.data()) || {};
@@ -498,6 +509,9 @@
   }
 
   window.AnimeXSocial = { onView, refreshAll, refresh: loadShares };
+
+  // El chip se pinta al arrancar con lo último conocido (sin esperar a la nube).
+  paintCachedChip();
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {

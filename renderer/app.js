@@ -2124,7 +2124,9 @@
     if (!a) return;
     const count = Number(a.episodeCount || state.detail?.episodeCount) || 0;
     if (!state.settings.player?.autoNext) {
-      // Sin autoplay: botón visible para pasar al siguiente capítulo.
+      // Sin autoplay: botón visible para pasar al siguiente capítulo
+      // (se oculta el de intro para que no se solapen).
+      el.skipCtaBtn.classList.add('hidden');
       if (!count || state.player.episode < count) {
         el.nextEpCta.textContent = `▶ Siguiente capítulo (Ep ${state.player.episode + 1})`;
         el.nextEpCta.classList.remove('hidden');
