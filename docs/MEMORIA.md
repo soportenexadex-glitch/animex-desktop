@@ -15,8 +15,8 @@
 > al terminar sin autoplay (#nextEpCta); sección "Recomendados" bajo la saga
 > (por palabras del título con puntuación + relleno del catálogo, sin repetir);
 > reportes con minuto (positionSec) desde el reproductor; relleno de carátulas
-> en búsquedas sin imagen (una a una, visibles primero, con pausa ante fallos +
-> corrección: la caché guardaba sin imagen); respaldo de ficha
+> en búsquedas sin imagen (5 a la vez, visibles primero, con parada ante
+> fallos + reintento); respaldo de ficha
 > MonosChinos→JKanime + fallo rápido con hosts caídos en memoria y disco
 > ("bloqueada o caída" en vez de colgarse); vista del capítulo que cuadra sin
 > scroll en cualquier resolución (vídeo limitado por alto de ventana, lateral
