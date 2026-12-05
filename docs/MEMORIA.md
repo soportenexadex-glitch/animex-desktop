@@ -15,7 +15,7 @@
 > al terminar sin autoplay (#nextEpCta); sección "Recomendados" bajo la saga
 > (por palabras del título con puntuación + relleno del catálogo, sin repetir);
 > reportes con minuto (positionSec) desde el reproductor; relleno de carátulas
-> en búsquedas sin imagen (5 a la vez, visibles primero, con parada ante
+> en búsquedas sin imagen (de una en una, visibles primero, con parada ante
 > fallos + reintento); respaldo de ficha
 > MonosChinos→JKanime + fallo rápido con hosts caídos en memoria y disco
 > ("bloqueada o caída" en vez de colgarse); 429 con pausa de 3 min sin
