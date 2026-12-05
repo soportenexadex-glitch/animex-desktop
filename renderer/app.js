@@ -118,6 +118,19 @@
     detailLists: $('#detailLists'),
     episodesCount: $('#episodesCount'),
     episodesList: $('#episodesList'),
+    playerInfoCard: $('#playerInfoCard'),
+    playerAnimePoster: $('#playerAnimePoster'),
+    playerAnimeTitle: $('#playerAnimeTitle'),
+    playerAnimeMeta: $('#playerAnimeMeta'),
+    playerAnimeSynopsis: $('#playerAnimeSynopsis'),
+    playerFollowBtn: $('#playerFollowBtn'),
+    playerProgressCount: $('#playerProgressCount'),
+    playerProgressFill: $('#playerProgressFill'),
+    playerEpFilter: $('#playerEpFilter'),
+    playerRelatedWrap: $('#playerRelatedWrap'),
+    playerRelated: $('#playerRelated'),
+    playerContinueWrap: $('#playerContinueWrap'),
+    playerContinue: $('#playerContinue'),
     relatedSection: $('#relatedSection'),
     relatedSagaBlock: $('#relatedSagaBlock'),
     relatedSaga: $('#relatedSaga'),
@@ -865,6 +878,29 @@
       .slice(0, 3);
   }
 
+  // Misma saga: búsqueda por palabras clave; devuelve hasta 12 sin repetir.
+  function normRelUrl(u) {
+    return String(u || '').replace(/\/+$/, '');
+  }
+  async function fetchSagaRelated(title, sourceId, shown) {
+    const kws = sagaKeywords(title);
+    let rel = [];
+    if (kws.length) {
+      const tries = [kws.slice(0, 3).join(' ')];
+      if (kws.length > 1) tries.push(kws[0]);
+      for (const q of tries) {
+        try {
+          const r = await window.api.search(q, 1, sourceId, {});
+          rel = (r.results || []).filter(x => normRelUrl(x.url || x.href || '') && !shown.has(normRelUrl(x.url || x.href)));
+          if (rel.length >= 2) break;
+        } catch {}
+      }
+    }
+    const top = rel.slice(0, 12);
+    for (const it of top) shown.add(normRelUrl(it.url || it.href));
+    return top;
+  }
+
   // 12-13 + Recomendados: misma saga (por nombre), mismo género
   // (según el filtro de género activo) y otros animes parecidos del catálogo.
   async function renderRelated(detail) {
@@ -880,24 +916,13 @@
     const selfUrl = normUrl(detail.url || '');
     const shown = new Set([selfUrl]);
     const cardMeta = (it, meta) => makeAnimeCard({ ...it, sourceId: it.sourceId || sourceId }, { meta });
-    // 13. Misma saga o nombre: búsqueda por palabras clave del título.
+    // 13. Misma saga o nombre.
     try {
-      const kws = sagaKeywords(detail.title);
-      let rel = [];
-      if (kws.length) {
-        const tries = [kws.slice(0, 3).join(' ')];
-        if (kws.length > 1) tries.push(kws[0]);
-        for (const q of tries) {
-          const r = await window.api.search(q, 1, sourceId, {});
-          rel = (r.results || []).filter(x => normUrl(x.url || x.href || '') && !shown.has(normUrl(x.url || x.href)));
-          if (rel.length >= 2) break;
-        }
-      }
+      const rel = await fetchSagaRelated(detail.title, sourceId, shown);
       if (rel.length) {
         el.relatedSagaBlock.classList.remove('hidden');
         el.relatedSection.classList.remove('hidden');
-        for (const it of rel.slice(0, 12)) {
-          shown.add(normUrl(it.url || it.href));
+        for (const it of rel) {
           el.relatedSaga.appendChild(cardMeta(it, 'Relacionado'));
         }
       }
@@ -1147,6 +1172,9 @@
 
     try { state.detailHistory = await window.api.getHistoryItem(anime.url); } catch {}
     renderPlayerEpisodes(anime, Number(episode));
+    renderPlayerInfo(anime);
+    renderPlayerContinue();
+    ensurePlayerRelated(anime);
 
     if (!opts.startAt) {
       try {
@@ -2236,12 +2264,15 @@
     el.watchedBtn.classList.toggle('active', currentDone);
     const watchedLabel = el.watchedBtn.querySelector('.quick-label');
     if (watchedLabel) watchedLabel.textContent = 'Visto';
+    const onlyNum = el.playerEpFilter && el.playerEpFilter.value !== '' ? Number(el.playerEpFilter.value) : 0;
     for (let i = 1; i <= max; i++) {
+      if (onlyNum && i !== onlyNum) continue;
       const btn = document.createElement('button');
       btn.className = 'player-ep' + (i === currentEp ? ' active' : '');
       const done = episodes[i]?.completed;
-      const time = episodes[i]?.progress;
-      btn.innerHTML = `${done ? '<span class="ep-mark">✓</span>' : ''}Episodio ${i}${time ? `<span class="ep-progress">${fmtTime(time)}</span>` : ''}`;
+      const ep = episodes[i] || {};
+      const pct = ep.duration > 0 ? Math.min(100, Math.floor(((ep.progress || 0) / ep.duration) * 100)) : 0;
+      btn.innerHTML = `<span class="ep-num">${i}</span><span class="ep-row-main"><span class="ep-row-title">Episodio ${i}${done ? ' ✓' : ''}</span>${pct > 0 && !done ? `<span class="ep-row-bar"><span class="ep-row-fill" style="width:${pct}%"></span></span>` : ''}</span>${(ep.progress > 0 && !done) ? `<span class="ep-progress">${fmtTime(ep.progress)}</span>` : ''}`;
       btn.title = 'Clic: reproducir · Clic derecho: marcar visto/no visto';
       btn.addEventListener('click', () => { if (i !== state.player.episode) playEpisode(anime, i); });
       if (window.AnimeXReports) {
@@ -2278,6 +2309,102 @@
     }
     el.prevEpBtn.disabled = currentEp <= 1;
     el.nextEpBtn.disabled = count ? currentEp >= count : false;
+    paintPlayerProgress();
+  }
+
+  // Ficha del anime bajo el reproductor (estilo mockup): carátula, título,
+  // meta, sinopsis, seguir (= favorito) y caja de progreso.
+  async function renderPlayerInfo(anime) {
+    if (!anime) return;
+    el.playerAnimePoster.src = anime.image || '';
+    el.playerAnimePoster.style.visibility = anime.image ? 'visible' : 'hidden';
+    el.playerAnimeTitle.textContent = anime.title || 'Anime';
+    const count = Number(anime.episodeCount || state.detail?.episodeCount) || 0;
+    el.playerAnimeMeta.textContent = [anime.type || 'Anime', count ? `${count} episodios` : '', state.detail?.sourceName || ''].filter(Boolean).join(' · ');
+    paintPlayerFollow(false);
+    paintPlayerProgress();
+    try {
+      const d = await getCardDetail(anime);
+      if (state.player.anime && state.player.anime.url === anime.url) {
+        el.playerAnimeSynopsis.textContent = (d && d.synopsis) || 'Sin sinopsis disponible.';
+      }
+    } catch {
+      el.playerAnimeSynopsis.textContent = 'Sin sinopsis disponible.';
+    }
+    try {
+      const fav = await window.api.isFavorite(anime.url);
+      if (state.player.anime && state.player.anime.url === anime.url) paintPlayerFollow(!!(fav && fav.favorite));
+    } catch {}
+  }
+
+  function paintPlayerProgress() {
+    try {
+      const eps = (state.detailHistory && state.detailHistory.episodes) || {};
+      const ids = Object.keys(eps);
+      const done = ids.filter(k => eps[k] && eps[k].completed).length;
+      const count = Number((state.player.anime && (state.player.anime.episodeCount || (state.detail && state.detail.episodeCount))) || 0);
+      const total = count || Math.max(done, ids.length);
+      el.playerProgressCount.textContent = total ? `${done}/${total}` : `${done}`;
+      el.playerProgressFill.style.width = total ? Math.min(100, Math.round((done / total) * 100)) + '%' : '0%';
+    } catch {}
+  }
+
+  function paintPlayerFollow(isFav) {
+    el.playerFollowBtn.classList.toggle('active', !!isFav);
+    el.playerFollowBtn.textContent = isFav ? '★ Siguiendo' : '☆ Seguir';
+    el.playerFollowBtn.title = isFav ? 'Dejar de seguir (quitar de favoritos)' : 'Seguir (añadir a favoritos)';
+  }
+
+  // "Seguir viendo" en el lateral del reproductor (como el "Most Popular"
+  // del mockup, pero con tu progreso real).
+  async function renderPlayerContinue() {
+    el.playerContinue.innerHTML = '';
+    el.playerContinueWrap.classList.add('hidden');
+    let items = [];
+    try {
+      const all = await window.api.getHistory();
+      items = (all || []).filter(it => {
+        if (state.player.anime && it.url === state.player.anime.url) return false;
+        const dur = Number(it.duration) || 0;
+        const prog = Number(it.progress) || 0;
+        return prog > 15 && (!dur || prog / dur < 0.96);
+      }).slice(0, 6);
+    } catch { return; }
+    if (!items.length) return;
+    for (const it of items) {
+      const pct = it.duration > 0 ? Math.min(100, Math.floor((it.progress / it.duration) * 100)) : 0;
+      const b = document.createElement('button');
+      b.className = 'player-rel-card';
+      b.innerHTML = `${it.image ? `<img src="${escapeAttr(it.image)}" alt="" loading="lazy" />` : '<div class="anime-card-ph">◎</div>'}<div style="min-width:0;flex:1"><div class="player-rel-title">${escapeHtml(it.title || 'Anime')}</div><div class="player-rel-meta">Ep ${escapeHtml(String(it.lastEpisode || 1))} · ${it.progress ? fmtTime(it.progress) : ''}</div>${pct > 0 ? `<div class="ep-row-bar"><div class="ep-row-fill" style="width:${pct}%"></div></div>` : ''}</div>`;
+      b.addEventListener('click', () => resumeFromHistory(it));
+      el.playerContinue.appendChild(b);
+    }
+    el.playerContinueWrap.classList.remove('hidden');
+  }
+  const playerRelatedCache = new Map();
+  async function ensurePlayerRelated(anime) {
+    el.playerRelated.innerHTML = '';
+    el.playerRelatedWrap.classList.add('hidden');
+    if (!anime || !anime.url) return;
+    try {
+      let items = playerRelatedCache.get(anime.url);
+      if (!items) {
+        const shown = new Set([normRelUrl(anime.url)]);
+        items = await fetchSagaRelated(anime.title, anime.sourceId || state.settings.activeSourceId, shown);
+        if (playerRelatedCache.size > 30) playerRelatedCache.clear();
+        playerRelatedCache.set(anime.url, items);
+      }
+      if (!items.length) return;
+      if (!state.player.anime || state.player.anime.url !== anime.url) return;
+      for (const it of items.slice(0, 8)) {
+        const b = document.createElement('button');
+        b.className = 'player-rel-card';
+        b.innerHTML = `${it.image ? `<img src="${escapeAttr(it.image)}" alt="" loading="lazy" />` : '<div class="anime-card-ph">◎</div>'}<div style="min-width:0"><div class="player-rel-title">${escapeHtml(it.title || 'Anime')}</div><div class="player-rel-meta">${escapeHtml(it.type || 'Anime')}</div></div>`;
+        b.addEventListener('click', () => openAnime({ url: it.url || it.href, title: it.title, image: it.image, sourceId: it.sourceId }));
+        el.playerRelated.appendChild(b);
+      }
+      el.playerRelatedWrap.classList.remove('hidden');
+    } catch {}
   }
 
   el.prevEpBtn.addEventListener('click', () => {
@@ -2289,6 +2416,29 @@
     if (!a) return;
     const count = Number(a.episodeCount || state.detail?.episodeCount) || 0;
     if (!count || state.player.episode < count) playEpisode(a, state.player.episode + 1);
+  });
+
+  el.playerFollowBtn.addEventListener('click', async () => {
+    const a = state.player.anime;
+    if (!a) return;
+    try {
+      const res = await window.api.toggleFavorite({
+        animeUrl: a.url,
+        title: a.title,
+        image: a.image,
+        sourceId: a.sourceId || state.detail?.sourceId || state.settings.activeSourceId,
+        episodeCount: Number(a.episodeCount || state.detail?.episodeCount) || 0,
+      });
+      paintPlayerFollow(!!res.favorite);
+      toast(res.favorite ? 'Agregado a favoritos' : 'Quitado de favoritos');
+    } catch {
+      toast('No se pudo actualizar favoritos', 'error');
+    }
+  });
+
+  el.playerEpFilter.addEventListener('input', () => {
+    const a = state.player.anime;
+    if (a) renderPlayerEpisodes(a, state.player.episode);
   });
 
   el.nextEpCta.addEventListener('click', () => {

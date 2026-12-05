@@ -25,7 +25,10 @@
 > siguiente sin solape en fullscreen.
 > Listas: buscador en el panel de compartir, crear privada, compartir lista
 > existente, listas personalizadas (crear/borrar) y compartidas en vivo con
-> edición colaborativa (fan-out por miembro + onSnapshot).
+> edición colaborativa (fan-out por miembro + onSnapshot); vista del capítulo
+> estilo mockup (ficha con seguir y progreso, episodios con filtro y progreso,
+> relacionados y seguir viendo en el lateral; sin pestañas de temporada,
+> votos ni estudio: los proveedores no dan esos datos).
 
 ## Qué es
 App de escritorio (Electron) para ver anime en español. Stack: Electron +
