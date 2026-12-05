@@ -138,6 +138,7 @@
     serverSelect: $('#serverSelect'),
     speedSelect: $('#speedSelect'),
     skipIntroBtn: $('#skipIntroBtn'),
+    nextEpCta: $('#nextEpCta'),
     ocrBtn: $('#ocrBtn'),
     ocrOverlay: $('#ocrOverlay'),
     watchedBtn: $('#watchedBtn'),
@@ -1063,6 +1064,7 @@
     state.player.skipRetry = false;
     state.player.noticeBase = null;
     el.skipCtaBtn.classList.add('hidden');
+    el.nextEpCta.classList.add('hidden');
     el.skipIntroBtn.title = 'Saltar intro (I)';
     el.skipIntroBtn.style.display = '';
 
@@ -1289,6 +1291,7 @@
     state.player.skipInfo = '';
     state.player.noticeBase = null;
     el.skipCtaBtn.classList.add('hidden');
+    el.nextEpCta.classList.add('hidden');
     el.playPauseBtn.textContent = '▶';
     el.muteBtn.textContent = '🔊';
     el.playerTime.textContent = '0:00 / 0:00';
@@ -2047,7 +2050,14 @@
     const a = state.player.anime;
     if (!a) return;
     const count = Number(a.episodeCount || state.detail?.episodeCount) || 0;
-    if (!state.settings.player?.autoNext) return;
+    if (!state.settings.player?.autoNext) {
+      // Sin autoplay: botón visible para pasar al siguiente capítulo.
+      if (!count || state.player.episode < count) {
+        el.nextEpCta.textContent = `▶ Siguiente capítulo (Ep ${state.player.episode + 1})`;
+        el.nextEpCta.classList.remove('hidden');
+      }
+      return;
+    }
     if (!count || state.player.episode < count) {
       toast('Episodio terminado. Reproduciendo siguiente...');
       const nextAnime = state.detail && state.detail.url === a.url ? state.detail : a;
@@ -2151,6 +2161,16 @@
     if (!a) return;
     const count = Number(a.episodeCount || state.detail?.episodeCount) || 0;
     if (!count || state.player.episode < count) playEpisode(a, state.player.episode + 1);
+  });
+
+  el.nextEpCta.addEventListener('click', () => {
+    const a = state.player.anime;
+    if (!a) return;
+    el.nextEpCta.classList.add('hidden');
+    const nextAnime = state.detail && state.detail.url === a.url ? state.detail : a;
+    // Si está navegando con el mini visible, avanza sin sacarlo de donde está.
+    const keepView = state.view !== 'player' && !el.miniPlayer.classList.contains('hidden');
+    playEpisode(nextAnime, state.player.episode + 1, keepView ? { keepView: true } : {});
   });
 
   // ---------------- Keyboard shortcuts ----------------
@@ -2320,7 +2340,11 @@
   }
 
   // Sinopsis y conteo de episodios por tarjeta (caché para no repetir peticiones).
+  // Calmadas a propósito: una sola petición de detalles en vuelo y pausa de 60 s
+  // por URL si falla, para no saturar al servidor al barrer muchas carátulas.
   const detailCache = new Map();
+  const detailFailUntil = new Map();
+  let detailFetchInFlight = false;
   async function getCardDetail(item) {
     const url = item.url || item.href || '';
     if (url && detailCache.has(url)) return detailCache.get(url);
@@ -2446,9 +2470,9 @@
     card.innerHTML = `
       <img class="anime-card-poster" src="${escapeAttr(item.image || '')}" alt="" loading="lazy" />
       <div class="card-hover">
-        <button class="card-act" data-act="play" title="Ver anime">▶</button>
-        <button class="card-act" data-act="later" title="Añadir a Ver más tarde">⏰</button>
-        <button class="card-act" data-act="watched" title="Marcar episodios como vistos">✓</button>
+        <button class="card-act" data-act="play" title="Ver anime"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+        <button class="card-act" data-act="later" title="Añadir a Ver más tarde"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></button>
+        <button class="card-act" data-act="watched" title="Marcar episodios como vistos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></button>
       </div>
       <div class="card-tip"><div class="card-tip-text"></div></div>
       <div class="card-eps hidden">
@@ -2534,20 +2558,39 @@
       if (e.key === 'Enter') openAnime(item);
     });
 
-    // Sinopsis al pasar el ratón (con retardo y caché; abreviada).
+    // Sinopsis al pasar el ratón (con retardo largo, caché y una sola petición
+    // en vuelo: evita saturar al servidor al barrer varias carátulas).
     let tipTimer = null;
     card.addEventListener('mouseenter', () => {
       paintLaterBtn(item, laterBtn);
       clearTimeout(tipTimer);
       tipTimer = setTimeout(async () => {
         try {
-          const d = await getCardDetail(item);
-          const txt = shortText(d.synopsis, 220);
-          if (!txt) return;
-          tipText.textContent = txt;
-          tip.classList.add('has-text');
+          if (tip.classList.contains('has-text')) return;
+          const url = item.url || item.href || '';
+          if (url && detailCache.has(url)) {
+            const txt = shortText(detailCache.get(url).synopsis, 220);
+            if (!txt) return;
+            tipText.textContent = txt;
+            tip.classList.add('has-text');
+            return;
+          }
+          if (!url || detailFetchInFlight) return;
+          if (Date.now() < (detailFailUntil.get(url) || 0)) return;
+          detailFetchInFlight = true;
+          try {
+            const d = await getCardDetail(item);
+            const txt = shortText(d.synopsis, 220);
+            if (!txt) return;
+            tipText.textContent = txt;
+            tip.classList.add('has-text');
+          } catch {
+            detailFailUntil.set(url, Date.now() + 60000);
+          } finally {
+            detailFetchInFlight = false;
+          }
         } catch {}
-      }, 350);
+      }, 800);
     });
     card.addEventListener('mouseleave', () => {
       clearTimeout(tipTimer);

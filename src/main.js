@@ -266,8 +266,18 @@ function registerIpc() {
 
   ipcMain.handle('get-anime-details', async (_e, { url, title, href, sourceId }) => {
     const { provider, source } = getActiveProvider(sourceId);
-    const res = await provider.getAnimeDetails(url || href || title, href || url);
-    return { ...res, sourceId: source.id, sourceName: source.name };
+    // Un fallo puntual de red no tumba la ficha: se reintenta una vez.
+    let lastErr = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await provider.getAnimeDetails(url || href || title, href || url);
+        return { ...res, sourceId: source.id, sourceName: source.name };
+      } catch (e) {
+        lastErr = e;
+        if (attempt === 0) await new Promise(r => setTimeout(r, 800));
+      }
+    }
+    throw lastErr;
   });
 
   ipcMain.handle('get-episode-stream', async (_e, { animeUrl, episode, sourceId, title, preferServer, exclude }) => {

@@ -10,6 +10,9 @@
 > multi-género con mezcla en main/shim; paginación numérica + salto; atrás/adelante
 > ratón con pila de vistas; barra flotante en fullscreen; carátulas en compartir;
 > relacionados por saga y por género del filtro activo).
+> Fixes: hover calmado (800 ms, 1 petición en vuelo, pausa 60 s al fallar) + reintento
+> en get-anime-details; iconos SVG en acciones rápidas; botón "Siguiente capítulo"
+> al terminar sin autoplay (#nextEpCta).
 
 ## Qué es
 App de escritorio (Electron) para ver anime en español. Stack: Electron +

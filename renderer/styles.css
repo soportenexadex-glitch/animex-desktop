@@ -705,6 +705,7 @@ video::cue {
   transition: 0.15s ease;
 }
 .card-act:hover { transform: scale(1.12); border-color: rgba(255,106,61,0.6); }
+.card-act svg { width: 15px; height: 15px; flex: none; }
 .card-act.active-later { color: #7ddf9a; border-color: rgba(125,223,154,0.55); }
 
 /* 5-6. Sinopsis al pasar el ratón (abreviada) */
