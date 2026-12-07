@@ -7,6 +7,14 @@
   // De más nueva a más antigua.
   const ENTRIES = [
     {
+      version: '0.4.9',
+      title: 'Filtros y servidores',
+      items: [
+        'El filtro por tipo (Anime, Película, OVA…) ya separa también en JKanime.',
+        'En MonosChinos el selector lista todos los servidores del capítulo y el que elijas se intenta el primero.',
+      ],
+    },
+    {
       version: '0.4.8',
       title: 'Respeto al límite del servidor',
       items: [
