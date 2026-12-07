@@ -73,6 +73,11 @@ function resolveEmbedStream(url, timeoutMs = 12000) {
       height: 720,
       webPreferences: { contextIsolation: true, sandbox: true },
     });
+    // UA de Chrome normal: algunos WAF (Filemoon y familia) bloquean el UA
+    // con token "Electron" y el reproductor ni siquiera arranca.
+    try { win.webContents.setUserAgent(UA); } catch {}
+    // Muda: si cuela algún anuncio con audio en la ventana oculta, que no suene.
+    try { win.webContents.setAudioMuted(true); } catch {}
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     const id = win.webContents.id;
     let timer = null;
@@ -151,14 +156,20 @@ function setupHeaders() {
   session.defaultSession.webRequest.onBeforeRequest(filter, (details, callback) => {
     if (pendingEmbedResolvers.size) {
       const entry = pendingEmbedResolvers.get(details.webContentsId);
-      const resolver = entry && entry.finish;
-      // Algunos mirrors (Filemoon y familia) exigen el Referer de su propia
-      // página en la playlist y los segmentos: sin él, la validación los
-      // descarta aunque en un navegador sí reproducen.
-      const referer = entry && entry.embedUrl;
-      // Algunos mirrors sirven la playlist como .txt (p. ej. master.txt).
-      if (resolver && /(\.m3u8(\?|$)|(master|playlist|index)\.txt(\?|$))/i.test(details.url)) {
-        resolver({ url: details.url, type: 'hls', referer });
+      if (entry && entry.finish) {
+        const resolver = entry.finish;
+        // Algunos mirrors (Filemoon y familia) exigen el Referer de su propia
+        // página en la playlist y los segmentos: sin él, la validación los
+        // descarta aunque en un navegador sí reproducen.
+        const referer = entry.embedUrl;
+        // Algunos mirrors sirven la playlist como .txt (p. ej. master.txt).
+        if (/(\.m3u8(\?|$)|(master|playlist|index)\.txt(\?|$))/i.test(details.url)) {
+          resolver({ url: details.url, type: 'hls', referer });
+        }
+        // En ventanas de resolución no se bloquea nada: algunos reproductores
+        // no arrancan si les faltan sus scripts/anuncios. La ventana va muda
+        // y se destruye al resolver, así que no molesta.
+        return callback({});
       }
     }
     try {
