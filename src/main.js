@@ -88,7 +88,7 @@ function resolveEmbedStream(url, timeoutMs = 12000) {
       resolve(result);
     };
 
-    pendingEmbedResolvers.set(id, finish);
+    pendingEmbedResolvers.set(id, { finish, embedUrl: url });
     timer = setTimeout(() => finish(null), timeoutMs);
 
     // Si el mirror avisa de que el vídeo ya no existe, no esperamos al timeout.
@@ -135,7 +135,7 @@ async function resolveFirstHls(urls, timeoutMs = 15000) {
         .then(async (cand) => {
           if (done) return;
           if (!cand || !cand.url) return settleOne();
-          const ok = await isValidHls(cand.url);
+          const ok = await isValidHls(cand.url, cand.referer);
           if (done) return;
           if (ok) return finish(cand);
           settleOne();
@@ -150,10 +150,15 @@ function setupHeaders() {
 
   session.defaultSession.webRequest.onBeforeRequest(filter, (details, callback) => {
     if (pendingEmbedResolvers.size) {
-      const resolver = pendingEmbedResolvers.get(details.webContentsId);
+      const entry = pendingEmbedResolvers.get(details.webContentsId);
+      const resolver = entry && entry.finish;
+      // Algunos mirrors (Filemoon y familia) exigen el Referer de su propia
+      // página en la playlist y los segmentos: sin él, la validación los
+      // descarta aunque en un navegador sí reproducen.
+      const referer = entry && entry.embedUrl;
       // Algunos mirrors sirven la playlist como .txt (p. ej. master.txt).
       if (resolver && /(\.m3u8(\?|$)|(master|playlist|index)\.txt(\?|$))/i.test(details.url)) {
-        resolver({ url: details.url, type: 'hls' });
+        resolver({ url: details.url, type: 'hls', referer });
       }
     }
     try {
@@ -165,10 +170,12 @@ function setupHeaders() {
   // Respaldo: detectar la playlist por su content-type.
   session.defaultSession.webRequest.onHeadersReceived(filter, (details, callback) => {
     if (pendingEmbedResolvers.size) {
-      const resolver = pendingEmbedResolvers.get(details.webContentsId);
+      const entry = pendingEmbedResolvers.get(details.webContentsId);
+      const resolver = entry && entry.finish;
+      const referer = entry && entry.embedUrl;
       const raw = details.responseHeaders || {};
       const ct = (raw['Content-Type'] || raw['content-type'] || [''])[0] || '';
-      if (resolver && /mpegurl/i.test(ct)) resolver({ url: details.url, type: 'hls' });
+      if (resolver && /mpegurl/i.test(ct)) resolver({ url: details.url, type: 'hls', referer });
     }
 
     const headers = { ...details.responseHeaders };
