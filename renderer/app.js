@@ -1364,18 +1364,12 @@
     auto.textContent = 'Automático';
     sel.appendChild(auto);
 
-    // Todos los servidores del capítulo, sin filtrar (salvo en MonosChinos,
-    // donde solo valen streamwish/lulustream como en el resolvedor): el
-    // usuario elige y la app lo intenta primero, con respaldo automático.
-    // (Elegir a mano limpia los excluidos: reintento fresco.)
+    // Todos los servidores del capítulo: el usuario elige y la app lo intenta
+    // primero, con respaldo automático si ese falla. (Elegir a mano limpia
+    // los excluidos: reintento fresco.)
     const src = activeSource();
-    const onlyHls = !src || src.type === 'monoschinos';
     const seen = new Set();
     for (const s of (state.player.servers || [])) {
-      if (onlyHls) {
-        const hay = `${s.name || ''} ${s.url || ''}`.toLowerCase();
-        if (!/streamwish|lulustream/.test(hay)) continue;
-      }
       const name = String(s.name || '').trim() || 'Servidor';
       if (seen.has(name)) continue;
       seen.add(name);

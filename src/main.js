@@ -502,6 +502,16 @@ function registerIpc() {
       let embedServers = (res.servers || []).filter(s => !excluded.includes(s.embedUrl || s.url));
       if (source.type !== 'jkanime' && source.type !== 'animeflv') {
         embedServers = embedServers.filter(s => /streamwish|lulustream/i.test(`${s.name} ${s.url}`));
+        // Elección explícita de otro servidor (p. ej. Voe en MonosChinos):
+        // se incluye el primero para intentarlo; si falla, sigue el flujo.
+        if (explicit && !chosenIsDirect) {
+          const chosen = (res.servers || []).find(serverMatches);
+          const curl = chosen && (chosen.embedUrl || chosen.url);
+          if (curl && !excluded.includes(curl)
+            && !embedServers.some(s => (s.embedUrl || s.url) === curl)) {
+            embedServers = [chosen, ...embedServers];
+          }
+        }
       } else {
         const pref = ['streamwish', 'lulustream', 'filemoon', 'mixdrop', 'voe', 'dood', 'uqload', 'streamtape', 'mp4upload'];
         const score = (s) => {
