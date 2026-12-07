@@ -523,6 +523,23 @@ function registerIpc() {
     const chosenIsDirect = !!(explicit && res.url && res.type !== 'iframe' && res.type !== 'none'
       && ([res.url, res.embedUrl, res.serverUrl].filter(Boolean).includes(explicit)
         || (res.source && res.source === explicit)));
+    // Elección explícita no directa (ni Mega): se intenta ESE servidor en
+    // exclusiva primero, con más margen (25 s). Antes era una carrera y el
+    // elegido podía perder aunque funcionara. Si falla, se excluye y se sigue.
+    if (explicit && !chosenIsDirect) {
+      const chosen = (res.servers || []).find(serverMatches);
+      const curl = chosen && (chosen.embedUrl || chosen.url);
+      const chosenMega = curl && /mega/i.test(`${chosen.name || ''} ${chosen.url || ''}`);
+      if (curl && !chosenMega && !excluded.includes(curl)) {
+        // Algunos hosts (Filemoon y familia) tardan en soltar la playlist:
+        // se le da margen de sobra antes de pasar a los demás.
+        const solo = await resolveFirstHls([curl], 40000);
+        if (solo && solo.url) {
+          return done({ ...res, url: solo.url, type: 'hls', source: chosen.name || 'embed', serverUrl: curl });
+        }
+        excludeUrl(curl);
+      }
+    }
     if (res.type === 'iframe' || res.type === 'none' || (explicit && !chosenIsDirect)) {
       // Si el proveedor devolvió un iframe directo, se comprueba que no sea
       // una página de "vídeo eliminado": en ese caso se descarta y se sigue
