@@ -164,14 +164,43 @@ function pickEmbedServer(servers, excluded, preferServer) {
 }
 
 // ---- API compatible con preload de Electron ----
+const TYPE_ALIASES = {
+  anime: ['anime', 'serie', 'series', 'tv', ''],
+  pelicula: ['pelicula', 'movie', 'film'],
+  ova: ['ova'],
+  ona: ['ona'],
+  especial: ['especial', 'especiales', 'special', 'specials'],
+  corto: ['corto', 'cortos', 'short'],
+  donghua: ['donghua'],
+  'audio-japones': ['audio'],
+};
+function normTypeValue(v) {
+  try {
+    return String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  } catch {
+    return String(v || '').toLowerCase().trim();
+  }
+}
+function filterByType(results, type) {
+  const t = String(type || '').trim();
+  if (!t) return results;
+  const allowed = TYPE_ALIASES[t] || [t];
+  return (results || []).filter(it => allowed.includes(normTypeValue(it.type)));
+}
+
 const api = {
   search: async (query, page = 1, sourceId, filters) => {
     const { provider, source } = getActiveProvider(sourceId);
     const f = filters || {};
     const genres = Array.isArray(f.genre) ? f.genre.map(g => String(g || '').trim()).filter(Boolean) : (f.genre ? [String(f.genre)] : []);
+    const applyType = (res) => {
+      if (source.type !== 'monoschinos') res.results = filterByType(res.results, f.type);
+      return res;
+    };
     if (genres.length <= 1) {
       const res = await provider.search(query || '', page || 1, { ...f, genre: genres[0] || '' });
-      return { ...res, sourceId: source.id, sourceName: source.name };
+      const out = { ...res, sourceId: source.id, sourceName: source.name };
+      return applyType(out);
     }
     const seen = new Set();
     const merged = [];
@@ -192,7 +221,8 @@ const api = {
       }
     }
     if (!merged.length && firstErr) throw firstErr;
-    return { results: merged, page: page || 1, hasNext, query: query || '', sourceId: source.id, sourceName: source.name };
+    const outMerged = { results: merged, page: page || 1, hasNext, query: query || '', sourceId: source.id, sourceName: source.name };
+    return applyType(outMerged);
   },
 
   getAnimeDetails: async (payload) => {

@@ -403,22 +403,26 @@
 
   function syncFilterAvailability() {
     const src = activeSource();
-    const supported = !src || src.type === 'monoschinos';
-    [el.genreMultiBtn, el.typeSelect, el.yearSelect, el.statusSelect, el.orderSelect].forEach(sel => {
-      sel.disabled = !supported;
+    const full = !src || src.type === 'monoschinos';
+    // El tipo también filtra en JKanime (por el dato de cada resultado).
+    const typeOk = full || (src && src.type === 'jkanime');
+    [el.genreMultiBtn, el.yearSelect, el.statusSelect, el.orderSelect].forEach(sel => {
+      sel.disabled = !full;
     });
-    el.exploreBtn.disabled = !supported;
-    if (!supported) {
-      let note = el.filterBar.querySelector('.filter-note');
+    el.typeSelect.disabled = !typeOk;
+    el.exploreBtn.disabled = !(full || typeOk);
+    let note = el.filterBar.querySelector('.filter-note');
+    if (!full) {
       if (!note) {
         note = document.createElement('span');
         note.className = 'filter-note';
         el.filterBar.appendChild(note);
       }
-      note.textContent = 'Los filtros solo están disponibles en fuentes tipo MonosChinos.';
-    } else {
-      const note = el.filterBar.querySelector('.filter-note');
-      if (note) note.remove();
+      note.textContent = typeOk && src
+        ? 'En JKanime solo filtra por tipo (Anime/Película/…). El resto de filtros son de MonosChinos.'
+        : 'Los filtros solo están disponibles en fuentes tipo MonosChinos.';
+    } else if (note) {
+      note.remove();
     }
   }
 

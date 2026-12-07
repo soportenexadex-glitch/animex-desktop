@@ -28,7 +28,9 @@
 > siguiente sin solape en fullscreen.
 > Listas: buscador en el panel de compartir, crear privada, compartir lista
 > existente, listas personalizadas (crear/borrar) y compartidas en vivo con
-> edición colaborativa (fan-out por miembro + onSnapshot); vista del capítulo
+> edición colaborativa (fan-out por miembro + onSnapshot); filtro de tipo
+> (Anime/Película/…) también en JKanime (lado cliente, proveedores intactos);
+> vista del capítulo
 > estilo mockup (ficha con seguir y progreso, episodios con miniatura, filtro y
 > progreso, relacionados y seguir viendo en el lateral; sin pestañas de temporada,
 > votos ni estudio: los proveedores no dan esos datos).

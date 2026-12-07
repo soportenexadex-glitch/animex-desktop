@@ -219,6 +219,33 @@ function normalizeGenreFilter(genre) {
   return arr.map(g => String(g || '').trim()).filter(g => g && g !== 'todos' && g !== 'all');
 }
 
+// Filtro de tipo en la orquestación (los proveedores no se tocan): para las
+// fuentes que ignoran el filtro (JKanime), se filtra por el `type` que trae
+// cada resultado. MonosChinos ya filtra en servidor y no se vuelve a tocar.
+const TYPE_ALIASES = {
+  anime: ['anime', 'serie', 'series', 'tv', ''],
+  pelicula: ['pelicula', 'movie', 'film'],
+  ova: ['ova'],
+  ona: ['ona'],
+  especial: ['especial', 'especiales', 'special', 'specials'],
+  corto: ['corto', 'cortos', 'short'],
+  donghua: ['donghua'],
+  'audio-japones': ['audio'],
+};
+function normTypeValue(v) {
+  try {
+    return String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  } catch {
+    return String(v || '').toLowerCase().trim();
+  }
+}
+function filterByType(results, type) {
+  const t = String(type || '').trim();
+  if (!t) return results;
+  const allowed = TYPE_ALIASES[t] || [t];
+  return (results || []).filter(it => allowed.includes(normTypeValue(it.type)));
+}
+
 // Estado de un enlace de Mega vía su API pública: 'alive' | 'dead' | 'unknown'.
 // (Un iframe de Mega caído no emite error detectable, así que se valida antes
 // de ponerlo; ante duda de red se permite: mejor intentar que bloquear.)
@@ -322,7 +349,9 @@ function registerIpc() {
       throw lastErr;
     };
     if (genres.length <= 1) {
-      return runOnce({ ...(filters || {}), genre: genres[0] || '' });
+      const res = await runOnce({ ...(filters || {}), genre: genres[0] || '' });
+      if (source.type !== 'monoschinos') res.results = filterByType(res.results, (filters || {}).type);
+      return res;
     }
     // Varios géneros: una búsqueda por género y se mezclan sin duplicados
     // (página N de cada género). Los proveedores no se tocan.
@@ -345,7 +374,9 @@ function registerIpc() {
       }
     }
     if (!merged.length && firstErr) throw firstErr;
-    return { results: merged, page: page || 1, hasNext, query: query || '', sourceId: source.id, sourceName: source.name };
+    const out = { results: merged, page: page || 1, hasNext, query: query || '', sourceId: source.id, sourceName: source.name };
+    if (source.type !== 'monoschinos') out.results = filterByType(out.results, (filters || {}).type);
+    return out;
   });
 
   ipcMain.handle('get-anime-details', async (_e, { url, title, href, sourceId }) => {
