@@ -524,7 +524,7 @@ function registerIpc() {
       && ([res.url, res.embedUrl, res.serverUrl].filter(Boolean).includes(explicit)
         || (res.source && res.source === explicit)));
     // Elección explícita no directa (ni Mega): se intenta ESE servidor en
-    // exclusiva primero, con más margen (25 s). Antes era una carrera y el
+    // exclusiva primero, con más margen (40 s). Antes era una carrera y el
     // elegido podía perder aunque funcionara. Si falla, se excluye y se sigue.
     if (explicit && !chosenIsDirect) {
       const chosen = (res.servers || []).find(serverMatches);
