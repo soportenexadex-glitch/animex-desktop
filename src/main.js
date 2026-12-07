@@ -273,6 +273,35 @@ async function megaLinkState(embedUrl) {
   }
 }
 
+// Detecta páginas de embed muertas (p. ej. mp4upload "Video removed") por su
+// <title>: un iframe así se quedaría en negro sin avisar. Solo descarta ante
+// prueba clara; Mega ya se valida con su API y aquí se omite.
+const DEAD_EMBED_TITLE = /video removed|file (was |has been )?deleted|file removed|not found|no longer available|has left the building/i;
+async function isDeadEmbed(url) {
+  try {
+    if (!/^https?:\/\//i.test(url || '')) return false;
+    if (/mega\.nz\//i.test(url)) return false;
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36' },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return false;
+    const reader = res.body.getReader();
+    let html = '';
+    try {
+      for (let i = 0; i < 4; i++) {
+        const { done, value } = await reader.read();
+        if (value) html += Buffer.from(value).toString('utf-8').slice(0, 4000);
+        if (done || html.length > 16000) break;
+      }
+    } finally { try { await reader.cancel(); } catch {} }
+    const m = html.match(/<title[^>]*>([^<]{1,120})<\/title>/i);
+    return !!(m && DEAD_EMBED_TITLE.test(m[1]));
+  } catch {
+    return false;
+  }
+}
+
 // Fallo de red real (caída, bloqueo, DNS): distingue de un 404 o un error
 // de la propia página, para no marcar muerto un host que responde.
 function isNetErr(e) {
@@ -471,7 +500,7 @@ function registerIpc() {
       if (jk) return jk;
     }
 
-    const res = await provider.getEpisodeStream(animeUrl, episode, { exclude: excluded });
+    let res = await provider.getEpisodeStream(animeUrl, episode, { exclude: excluded });
 
     // Elección explícita del usuario desde el selector (no 'auto' ni 'jkanime'):
     // manda sobre el automático. Mega va directo en iframe; el resto se
@@ -495,6 +524,12 @@ function registerIpc() {
       && ([res.url, res.embedUrl, res.serverUrl].filter(Boolean).includes(explicit)
         || (res.source && res.source === explicit)));
     if (res.type === 'iframe' || res.type === 'none' || (explicit && !chosenIsDirect)) {
+      // Si el proveedor devolvió un iframe directo, se comprueba que no sea
+      // una página de "vídeo eliminado": en ese caso se descarta y se sigue
+      // con el resto (otro aviso claro en vez de un iframe negro eterno).
+      if (res.type === 'iframe' && res.url && await isDeadEmbed(res.url)) {
+        res = { ...res, url: '' };
+      }
       // Intentar los embeds hasta obtener un HLS con segmentos realmente
       // descargables. Se omiten los que ya fallaron (failover del reproductor).
       // Para JKanime y AnimeFLV se prueban todos sus servidores; Mega no
