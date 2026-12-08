@@ -25,7 +25,8 @@
 > selector con todos los servidores del capítulo (JKanime/AnimeFLV); la elección
 > explícita manda (Mega directo en iframe, resto con prioridad + directo de
 > respaldo); chip de perfil con caché al arrancar y sin "…" fantasma; CTA de
-> siguiente sin solape en fullscreen; resolvedor con UA Chrome, mudo y sin
+> siguiente sin solape en fullscreen; el selector muestra el servidor real en
+> uso aunque no esté en la lista (antes fingía "Automático"); resolvedor con UA Chrome, mudo y sin
 > bloqueo en ventanas ocultas (Filemoon a veces no arranca su reproductor
 > ahí: se le dan 40 s en exclusiva y si no, respaldo automático).
 > Listas: buscador en el panel de compartir, crear privada, compartir lista

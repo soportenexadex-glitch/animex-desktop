@@ -1386,9 +1386,19 @@
       sel.appendChild(opt);
     }
 
-    // Marcar el servidor en uso.
+    // Marcar el servidor en uso. Si reproduce desde uno que no está en la
+    // lista (p. ej. el directo jkplayer), se muestra tal cual en vez de
+    // fingir "Automático": el selector siempre dice la verdad.
     const used = state.player.stream?.source || '';
-    const match = Array.from(sel.options).find(o => o.value !== 'auto' && o.value !== 'jkanime' && used && used.toLowerCase().includes(o.textContent.toLowerCase()));
+    let match = Array.from(sel.options).find(o => o.value !== 'auto' && o.value !== 'jkanime' && used && used.toLowerCase().includes(o.textContent.toLowerCase()));
+    if (!match && used) {
+      const opt = document.createElement('option');
+      opt.value = '__current__';
+      opt.textContent = `${used} (actual)`;
+      opt.disabled = true;
+      sel.appendChild(opt);
+      match = opt;
+    }
     if (match) sel.value = match.value;
     else sel.value = 'auto';
   }
