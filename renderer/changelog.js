@@ -7,6 +7,15 @@
   // De más nueva a más antigua.
   const ENTRIES = [
     {
+      version: '0.4.10',
+      title: 'Servidor elegido de verdad',
+      items: [
+        'Al elegir un servidor se intenta ese en exclusiva 40 segundos antes de pasar a otro.',
+        'El selector muestra siempre el servidor real en uso (antes fingía "Automático").',
+        'Las ventanas ocultas van como Chrome real para que más reproductores arranquen.',
+      ],
+    },
+    {
       version: '0.4.9',
       title: 'Filtros y servidores',
       items: [
